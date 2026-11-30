@@ -33,6 +33,9 @@ export default function AutomationLogsPage({
 
   const [automation, setAutomation] = useState<Automation | null>(null)
   const [logs, setLogs] = useState<AutomationLog[] | null>(null)
+  const [profileNamesById, setProfileNamesById] = useState<Map<string, string>>(
+    new Map(),
+  )
   const [error, setError] = useState<string | null>(null)
   const [openLogId, setOpenLogId] = useState<string | null>(null)
 
@@ -40,7 +43,7 @@ export default function AutomationLogsPage({
     async function load() {
       try {
         const supabase = createClient()
-        const [autRes, logRes] = await Promise.all([
+        const [autRes, logRes, profilesRes] = await Promise.all([
           supabase
             .from("automations")
             .select("*")
@@ -52,17 +55,26 @@ export default function AutomationLogsPage({
             .eq("automation_id", id)
             .order("created_at", { ascending: false })
             .limit(100),
+          supabase.from("profiles").select("user_id, full_name"),
         ])
         if (autRes.error) throw autRes.error
         if (logRes.error) throw logRes.error
+        if (profilesRes.error) throw profilesRes.error
         setAutomation(autRes.data as Automation | null)
         setLogs((logRes.data ?? []) as AutomationLog[])
+        setProfileNamesById(
+          new Map(
+            (profilesRes.data ?? []).map(
+              (profile) => [profile.user_id, profile.full_name] as const,
+            ),
+          ),
+        )
       } catch (err) {
         setError(err instanceof Error ? err.message : t("loadError"))
       }
     }
     load()
-  }, [id])
+  }, [id, t])
 
   if (error) {
     return (
@@ -149,7 +161,12 @@ export default function AutomationLogsPage({
                     )}
                     <ul className="space-y-1.5">
                       {(log.steps_executed ?? []).map((r, i) => (
-                        <StepRow key={i} result={r} />
+                        <StepRow
+                          key={i}
+                          result={r}
+                          profileNamesById={profileNamesById}
+                          t={t}
+                        />
                       ))}
                       {(log.steps_executed ?? []).length === 0 && (
                         <li className="text-xs text-muted-foreground">{t("noSteps")}</li>
@@ -185,8 +202,29 @@ function StatusBadge({ status, t }: { status: AutomationLog["status"], t: Return
   )
 }
 
-function StepRow({ result }: { result: AutomationLogStepResult }) {
+function StepRow({
+  result,
+  profileNamesById,
+  t,
+}: {
+  result: AutomationLogStepResult
+  profileNamesById: Map<string, string>
+  t: ReturnType<typeof useTranslations>
+}) {
   const ok = result.status === "success"
+  const assignedUserId =
+    result.step_type === "assign_conversation"
+      ? result.detail?.match(
+          /^assigned to ([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i,
+        )?.[1].toLowerCase()
+      : undefined
+  const assignedAgentName = assignedUserId
+    ? profileNamesById.get(assignedUserId) || t("unknownAgent")
+    : null
+  const detail = assignedAgentName
+    ? t("assignedTo", { name: assignedAgentName })
+    : result.detail
+
   return (
     <li className="flex items-start gap-2 text-xs">
       <span
@@ -199,8 +237,8 @@ function StepRow({ result }: { result: AutomationLogStepResult }) {
         {ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
       </span>
       <span className="text-muted-foreground">{result.step_type}</span>
-      {result.detail && (
-        <span className="truncate text-muted-foreground">— {result.detail}</span>
+      {detail && (
+        <span className="truncate text-muted-foreground">— {detail}</span>
       )}
     </li>
   )
