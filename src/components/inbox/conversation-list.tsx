@@ -23,6 +23,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface ConversationListProps {
   activeConversationId: string | null;
@@ -149,21 +154,30 @@ export function ConversationList({
   }, []);
 
   useEffect(() => {
-    if (!canFilterByAgent) return;
     const supabase = createClient();
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("user_id, full_name")
         .eq("account_role", "agent")
         .order("full_name");
-      if (!cancelled && data) setAgents(data);
+      if (cancelled) return;
+      if (error) {
+        console.error("Failed to fetch conversation agents:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code,
+        });
+        return;
+      }
+      setAgents(data ?? []);
     })();
     return () => {
       cancelled = true;
     };
-  }, [canFilterByAgent]);
+  }, []);
 
   // Company options are derived from the loaded conversations — there's no
   // separate companies table, and only companies with a live conversation
@@ -182,6 +196,11 @@ export function ConversationList({
     for (const t of tags) m.set(t.id, t);
     return m;
   }, [tags]);
+
+  const agentsById = useMemo(
+    () => new Map(agents.map((agent) => [agent.user_id, agent.full_name])),
+    [agents]
+  );
 
   const filtered = useMemo(() => {
     let result = conversations;
@@ -444,6 +463,11 @@ export function ConversationList({
               <ConversationItem
                 key={conv.id}
                 conversation={conv}
+                assignedAgentName={
+                  conv.assigned_agent_id
+                    ? agentsById.get(conv.assigned_agent_id) ?? null
+                    : null
+                }
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
                 locale={locale}
@@ -459,6 +483,7 @@ export function ConversationList({
 
 interface ConversationItemProps {
   conversation: Conversation;
+  assignedAgentName: string | null;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
   locale: string;
@@ -467,6 +492,7 @@ interface ConversationItemProps {
 
 function ConversationItem({
   conversation,
+  assignedAgentName,
   isActive,
   onSelect,
   locale,
@@ -487,56 +513,68 @@ function ConversationItem({
         locale: dateLocale,
       })
     : "";
+  const agentTooltip = conversation.assigned_agent_id
+    ? t("assignedAgent", { name: assignedAgentName ?? t("unknown") })
+    : t("unassigned");
 
   return (
-    <button
-      onClick={handleClick}
-      className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
-        isActive && "border-l-2 border-primary bg-muted/70"
-      )}
-    >
-      {/* Avatar */}
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
-        {contact?.avatar_url ? (
-          <img
-            src={contact.avatar_url}
-            alt={displayName}
-            className="h-10 w-10 rounded-full object-cover"
-          />
-        ) : (
-          initials
-        )}
-      </div>
-
-      {/* Content */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
-            {displayName}
-          </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="truncate text-xs text-muted-foreground">
-            {conversation.last_message_text || t("noMessagesYet")}
-          </p>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                {conversation.unread_count}
-              </span>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            onClick={handleClick}
+            className={cn(
+              "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
+              isActive && "border-l-2 border-primary bg-muted/70"
             )}
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                STATUS_COLORS[conversation.status]
+          >
+            {/* Avatar */}
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
+              {contact?.avatar_url ? (
+                <img
+                  src={contact.avatar_url}
+                  alt={displayName}
+                  className="h-10 w-10 rounded-full object-cover"
+                />
+              ) : (
+                initials
               )}
-              title={conversation.status}
-            />
-          </div>
-        </div>
-      </div>
-    </button>
+            </div>
+
+            {/* Content */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-medium text-foreground">
+                  {displayName}
+                </span>
+                <span className="shrink-0 text-[10px] text-muted-foreground">
+                  {timeAgo}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-2">
+                <p className="truncate text-xs text-muted-foreground">
+                  {conversation.last_message_text || t("noMessagesYet")}
+                </p>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {conversation.unread_count > 0 && (
+                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                      {conversation.unread_count}
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      STATUS_COLORS[conversation.status]
+                    )}
+                    title={conversation.status}
+                  />
+                </div>
+              </div>
+            </div>
+          </button>
+        }
+      />
+      <TooltipContent>{agentTooltip}</TooltipContent>
+    </Tooltip>
   );
 }
