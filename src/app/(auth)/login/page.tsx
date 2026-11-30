@@ -15,7 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MessageSquare, UsersRound } from "lucide-react";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -55,7 +54,13 @@ function LoginPageInner() {
     });
 
     if (error) {
-      setError(error.message);
+      setError(
+        error.code === "invalid_credentials"
+          ? t("invalidCredentials")
+          : error.code === "email_not_confirmed"
+            ? t("emailNotConfirmed")
+            : t("authError"),
+      );
       setLoading(false);
       return;
     }
@@ -81,20 +86,13 @@ function LoginPageInner() {
           <div className="mb-2 flex h-16 w-16 items-center justify-center">
             <Image
               src="/logo2.png" // ajusta la ruta según donde guardes el archivo
-              alt="Nombre de tu empresa"
+              alt={t("logoAlt")}
               width={64}
               height={64}
               priority
               className="object-contain"
             />
           </div>
-          {/* <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
-            ) : (
-              <MessageSquare className="h-6 w-6 text-primary" />
-            )}
-          </div> */}
           <CardTitle className="text-xl text-foreground">
             {inviteToken ? t('titleAccept') : t('titleWelcome')}
           </CardTitle>
