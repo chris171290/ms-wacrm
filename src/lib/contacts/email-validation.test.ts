@@ -6,7 +6,7 @@ describe('isValidContactEmail', () => {
     expect(isValidContactEmail(' jane@example.com ')).toBe(true);
   });
 
-  it.each(['', 'not-an-email', 'name@domain', 'name@domain..com'])(
+  it.each(['', '-', 'not-an-email', 'name@domain', 'name@domain..com'])(
     'rejects invalid address %j',
     (email) => {
       expect(isValidContactEmail(email)).toBe(false);

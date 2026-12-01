@@ -7,6 +7,7 @@ import {
   updateTwentyOpportunity,
   type CreateOpportunityInput,
 } from "@/lib/crm/twenty";
+import { isValidContactEmail } from "@/lib/contacts/email-validation";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -59,6 +60,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Faltan campos obligatorios", missing }, { status: 400 });
     }
 
+    const contactEmail = deal.contact.email?.trim() || null;
+    if (contactEmail && !isValidContactEmail(contactEmail)) {
+      return NextResponse.json(
+        { error: "El correo del contacto no es válido. Corrígelo antes de marcar el negocio como ganado." },
+        { status: 400 },
+      );
+    }
+
     // ownerId es obligatorio: es como Twenty identifica a quién pertenece la
     // venta. Se resuelve ANTES de tocar nada para no dejar datos huérfanos.
     let owner: { id: string } | null;
@@ -108,7 +117,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         name: clientName,
         identificacion: deal.contact.identificacion,
         phone: deal.contact.phone,
-        email: deal.contact.email,
+        email: contactEmail,
         mesh: deal.mesh,
         direccionCompleta: deal.direccion_completa,
         googleMapsLink: deal.google_maps_link,
