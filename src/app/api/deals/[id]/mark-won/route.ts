@@ -126,6 +126,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const payload: CreateOpportunityInput = {
         contactName: clientName,
         pointOfContactId: person.id,
+        contactPhone: deal.contact.phone,
         productoId: deal.producto_id,
         amount: deal.value,
         currency: deal.currency,

@@ -74,6 +74,16 @@ function parsePhone(phone: string | null | undefined) {
   };
 }
 
+function buildTwentyPhone(phone: string | null | undefined) {
+  const parsed = parsePhone(phone);
+  return {
+    primaryPhoneNumber: parsed.number,
+    primaryPhoneCountryCode: parsed.countryCode,
+    primaryPhoneCallingCode: parsed.callingCode,
+    additionalPhones: [],
+  };
+}
+
 function buildDireccionCliente(direccionCompleta?: string | null, googleMapsLink?: string | null) {
   const { lat, lng } = extractLatLng(googleMapsLink);
   return {
@@ -167,17 +177,11 @@ async function findExistingTwentyPerson(input: CreatePersonInput) {
 
 export async function createTwentyPerson(input: CreatePersonInput) {
   const { firstName, lastName } = splitName(input.name);
-  const phone = parsePhone(input.phone);
   const body = {
     name: { firstName, lastName },
     ci: input.identificacion,
     emails: { primaryEmail: input.email ?? "", additionalEmails: [] },
-    phones: {
-      primaryPhoneNumber: phone.number,
-      primaryPhoneCountryCode: phone.countryCode,
-      primaryPhoneCallingCode: phone.callingCode,
-      additionalPhones: [],
-    },
+    phones: buildTwentyPhone(input.phone),
     mesh: input.mesh ?? null,
     direccionDeCliente: buildDireccionCliente(input.direccionCompleta, input.googleMapsLink),
     cargaMasiva: false,
@@ -242,6 +246,7 @@ export interface CreateOpportunityInput {
   operadora: string;
   fechaAlta: string;
   ci: string;
+  contactPhone: string;
   celularAsignado?: string | null;
 }
 
@@ -295,6 +300,7 @@ function buildOpportunityFields(input: CreateOpportunityInput) {
     fechaAltaEInstalacion: input.fechaAlta ?? null,
     tipoDeVenta,
     operadora,
+    telefono: buildTwentyPhone(input.contactPhone),
     celularAsignado: input.celularAsignado?.trim() || null,
     ci: input.ci,
   };
