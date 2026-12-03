@@ -219,6 +219,23 @@
     "page": {
       "whatsappNotConnected": "WhatsApp®이 연결되어 있지 않습니다. 설정으로 이동해 계정을 연결하세요."
     },
+    "responseMetric": {
+      "toggle": "내 응답 시간 표시 또는 숨기기",
+      "title": "내 응답 시간",
+      "period": "최근 {days}일 평균",
+      "goal": "목표",
+      "target": "≤ {minutes}분",
+      "loading": "지표를 불러오는 중…",
+      "error": "지표를 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "noData": "최근 7일 동안 등록된 응답이 없습니다. 새 답변을 보내면 지표가 채워집니다.",
+      "noValue": "—",
+      "seconds": "{value}초",
+      "minutes": "{value}분",
+      "hours": "{value}시간",
+      "overTarget": "평균 응답 시간이 {minutes}분 목표를 초과했습니다",
+      "withinTarget": "목표 시간 내에 응답하고 있습니다"
+    },
     "conversationList": {
       "searchPlaceholder": "대화 검색...",
       "filterAll": "전체",
@@ -467,7 +484,8 @@
       "ascpLabel": "ASCP",
       "ascpPlaceholder": "ASCP",
       "estadoLabel": "Estado",
-      "biometriaLabel": "Biometría verificada"
+      "biometriaLabel": "Biometría verificada",
+      "nombreCompletoRequired": "전체 이름은 필수입니다"
     },
     "detailView": {
       "tabs": {
@@ -1354,6 +1372,7 @@
       "tagsCount": "태그 {count}개",
       "fieldsCount": "커스텀 필드 {count}개",
       "appearance": "{mode} 모드 · {theme} 색상",
+      "responseGoal": "응답 목표: {minutes}분",
       "yourAccount": "내 계정",
       "loading": "불러오는 중…"
     },
@@ -1644,6 +1663,7 @@
       "profile": "내 프로필",
       "security": "로그인 & 보안",
       "appearance": "화면 설정",
+      "inbox": "인박스",
       "whatsapp": "WhatsApp",
       "templates": "템플릿",
       "quick-replies": "빠른 답장",
@@ -1771,6 +1791,19 @@
       "saving": "저장 중...",
       "saveFailed": "기본 통화를 저장하지 못했습니다",
       "saveSuccess": "기본 통화가 업데이트되었습니다"
+    },
+    "inbox": {
+      "title": "인박스",
+      "description": "상담원이 인박스에서 확인할 응답 시간 목표를 설정합니다.",
+      "goalTitle": "응답 시간 목표",
+      "goalDescription": "이 목표는 팀 전체에 공유되며 평균 응답 시간이 목표를 초과하면 표시됩니다.",
+      "minutesLabel": "분 단위 목표",
+      "rangeHint": "1~1440 사이의 정수를 입력하세요.",
+      "rangeError": "목표는 1~1440 사이의 정수여야 합니다.",
+      "save": "저장",
+      "saving": "저장 중...",
+      "saveFailed": "응답 시간 목표를 저장하지 못했습니다.",
+      "saveSuccess": "응답 시간 목표가 업데이트되었습니다."
     },
     "aiConfig": {
       "title": "에이전트 설정",

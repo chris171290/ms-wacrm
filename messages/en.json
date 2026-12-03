@@ -221,6 +221,23 @@
     "page": {
       "whatsappNotConnected": "WhatsApp® is not connected. Go to Settings to connect your account."
     },
+    "responseMetric": {
+      "toggle": "Show or hide my response time",
+      "title": "My response time",
+      "period": "Average over the last {days} days",
+      "goal": "Goal",
+      "target": "≤ {minutes} min",
+      "loading": "Loading metric…",
+      "error": "Could not load the metric.",
+      "retry": "Try again",
+      "noData": "No replies from you recorded in the last 7 days. The metric will fill in as you send new replies.",
+      "noValue": "—",
+      "seconds": "{value} sec",
+      "minutes": "{value} min",
+      "hours": "{value} hr",
+      "overTarget": "Your average is over the {minutes}-minute goal",
+      "withinTarget": "You are within the goal"
+    },
     "conversationList": {
       "searchPlaceholder": "Search conversations...",
       "filterAll": "All",
@@ -475,6 +492,7 @@
       "identificacionHint": "Ingresa una cédula (10 dígitos) o RUC (13 dígitos) válido",
       "identificacionRequired": "La identificación es obligatoria",
       "identificacionInvalid": "La identificación no es válida",
+      "nombreCompletoRequired": "Full name is required",
       "campanaLabel": "Campaña",
       "campanaNone": "Sin campaña",
       "loadingCampanas": "Cargando campañas..."
@@ -1369,6 +1387,7 @@
       "tagsCount": "{count} {count, plural, =1 {tag} other {tags}}",
       "fieldsCount": "{count} custom {count, plural, =1 {field} other {fields}}",
       "appearance": "{mode} mode · {theme} accent",
+      "responseGoal": "Response goal: {minutes} min",
       "yourAccount": "Your account",
       "loading": "Loading…"
     },
@@ -1659,6 +1678,7 @@
       "profile": "Your profile",
       "security": "Login & security",
       "appearance": "Appearance",
+      "inbox": "Inbox",
       "whatsapp": "WhatsApp",
       "templates": "Templates",
       "quick-replies": "Quick replies",
@@ -1786,6 +1806,19 @@
       "saving": "Saving...",
       "saveFailed": "Failed to save default currency",
       "saveSuccess": "Default currency updated"
+    },
+    "inbox": {
+      "title": "Inbox",
+      "description": "Configure the response-time target agents see in the inbox.",
+      "goalTitle": "Response-time goal",
+      "goalDescription": "This target is shared with the team and marks when the average response time exceeds the goal.",
+      "minutesLabel": "Goal in minutes",
+      "rangeHint": "Enter a whole number between 1 and 1440 minutes.",
+      "rangeError": "The goal must be a whole number between 1 and 1440.",
+      "save": "Save",
+      "saving": "Saving...",
+      "saveFailed": "Could not save the response-time goal.",
+      "saveSuccess": "Response-time goal updated."
     },
     "aiConfig": {
       "title": "Agent setup",

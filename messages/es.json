@@ -226,6 +226,23 @@
     "page": {
       "whatsappNotConnected": "WhatsApp® no está conectado. Ve a Configuración para conectar tu cuenta."
     },
+    "responseMetric": {
+      "toggle": "Mostrar u ocultar mi tiempo de respuesta",
+      "title": "Mi tiempo de respuesta",
+      "period": "Promedio de los últimos {days} días",
+      "goal": "Meta",
+      "target": "Menor o igual a {minutes} min",
+      "loading": "Cargando métrica…",
+      "error": "No se pudo cargar la métrica.",
+      "retry": "Reintentar",
+      "noData": "Sin respuestas tuyas registradas en los últimos 7 días. La métrica empezará a llenarse con tus próximas respuestas.",
+      "noValue": "—",
+      "seconds": "{value} s",
+      "minutes": "{value} min",
+      "hours": "{value} h",
+      "overTarget": "Tu promedio supera la meta de {minutes} minutos",
+      "withinTarget": "Estás dentro de la meta"
+    },
     "conversationList": {
       "searchPlaceholder": "Buscar conversaciones...",
       "filterAll": "Todas",
@@ -1532,6 +1549,7 @@
       "tagsCount": "{count} {count, plural, =1 {etiqueta} other {etiquetas}}",
       "fieldsCount": "{count} {count, plural, =1 {campo personalizado} other {campos personalizados}}",
       "appearance": "Modo {mode} · acento {theme}",
+      "responseGoal": "Meta de respuesta: {minutes} min",
       "yourAccount": "Tu cuenta",
       "loading": "Cargando…"
     },
@@ -1822,6 +1840,7 @@
       "profile": "Tu perfil",
       "security": "Inicio de sesión y seguridad",
       "appearance": "Apariencia",
+      "inbox": "Bandeja de entrada",
       "whatsapp": "WhatsApp",
       "templates": "Plantillas",
       "quick-replies": "Respuestas rápidas",
@@ -1949,6 +1968,19 @@
       "saving": "Guardando...",
       "saveFailed": "Error al guardar la moneda predeterminada",
       "saveSuccess": "Moneda predeterminada actualizada"
+    },
+    "inbox": {
+      "title": "Bandeja de entrada",
+      "description": "Configura el objetivo de tiempo de respuesta que verán los agentes en el inbox.",
+      "goalTitle": "Meta de tiempo de respuesta",
+      "goalDescription": "Este objetivo se comparte con todo el equipo y se usa para indicar cuándo el promedio de respuesta supera la meta.",
+      "minutesLabel": "Meta en minutos",
+      "rangeHint": "Ingresa un número entero entre 1 y 1440 minutos.",
+      "rangeError": "La meta debe ser un número entero entre 1 y 1440.",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "saveFailed": "No se pudo guardar la meta de respuesta.",
+      "saveSuccess": "Meta de respuesta actualizada."
     },
     "aiConfig": {
       "title": "Configuración del agente",

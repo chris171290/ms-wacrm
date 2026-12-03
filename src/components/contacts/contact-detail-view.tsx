@@ -48,6 +48,8 @@ import {
 } from '@/lib/contacts/constants';
 import { Checkbox } from '@/components/ui/checkbox'
 import { validarIdentificacionEcuador } from '@/lib/contacts/cedula-validator';
+import { isValidEcuadorianMobile } from '@/lib/contacts/ecuador-mobile';
+import { isValidContactEmail } from '@/lib/contacts/email-validation';
 import { useCampanas } from '@/hooks/use-campanas';
 import { checkVentasByCedula } from '@/lib/contacts/check-ventas';
 
@@ -65,6 +67,7 @@ export function ContactDetailView({
   onUpdated,
 }: ContactDetailViewProps) {
   const t = useTranslations('Contacts.detailView');
+  const tForm = useTranslations('Contacts.form');
   const supabase = createClient();
   const { accountId, defaultCurrency } = useAuth();
 
@@ -82,9 +85,11 @@ export function ContactDetailView({
   const [editName, setEditName] = useState('');
   const [editNombreCompleto, setEditNombreCompleto] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [editPhoneError, setEditPhoneError] = useState('');
   const [editIdentificacion, setEditIdentificacion] = useState('');
   const [identificacionError, setIdentificacionError] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editEmailError, setEditEmailError] = useState('');
   const [editCompany, setEditCompany] = useState('');
   const [editBiometria, setEditBiometria] = useState(false);
   const [editOrdenVenta, setEditOrdenVenta] = useState('');
@@ -129,9 +134,11 @@ export function ContactDetailView({
       setEditName(data.name ?? '');
       setEditNombreCompleto(data.nombre_completo ?? '');
       setEditPhone(data.phone);
+      setEditPhoneError('');
       setEditIdentificacion(data.identificacion ?? '');
       setIdentificacionError('');
       setEditEmail(data.email ?? '');
+      setEditEmailError('');
       setEditCompany(data.company ?? '');
       setEditBiometria(data.biometria ?? false);
       setEditOrdenVenta(data.orden_venta ?? '');
@@ -223,6 +230,18 @@ export function ContactDetailView({
 
   const lastCheckedCedulaRef = useRef<string | null>(null);
 
+  function validatePhone(value: string) {
+    const valid = isValidEcuadorianMobile(value);
+    setEditPhoneError(valid ? '' : tForm('phoneInvalid'));
+    return valid;
+  }
+
+  function validateEmail(value: string) {
+    const valid = !value.trim() || isValidContactEmail(value);
+    setEditEmailError(valid ? '' : tForm('emailInvalid'));
+    return valid;
+  }
+
   function validateIdentificacion(value: string) {
     const trimmed = value.trim();
     if (!trimmed) {
@@ -254,13 +273,26 @@ export function ContactDetailView({
   }
 
   async function saveDetails() {
-    if (!contactId || !editPhone.trim()) {
-      toast.error(t('toastPhoneRequired'));
+    if (!contactId) return;
+
+    if (!validateEmail(editEmail)) {
+      toast.error(tForm('emailInvalid'));
+      return;
+    }
+
+    if (!editPhone.trim()) {
+      setEditPhoneError(tForm('phoneRequired'));
+      toast.error(tForm('phoneRequired'));
+      return;
+    }
+
+    if (!validatePhone(editPhone)) {
+      toast.error(tForm('phoneInvalid'));
       return;
     }
 
     if (!editNombreCompleto.trim()) {
-      toast.error(t('nombreCompletoRequired'));
+      toast.error(tForm('nombreCompletoRequired'));
       return;
     }
 
@@ -603,9 +635,21 @@ export function ContactDetailView({
                     </Label>
                     <Input
                       value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value)}
-                      className="bg-muted border-border text-foreground h-8 text-sm"
+                      type="tel"
+                      inputMode="tel"
+                      aria-invalid={!!editPhoneError}
+                      onChange={(e) => {
+                        setEditPhone(e.target.value);
+                        if (editPhoneError) setEditPhoneError('');
+                      }}
+                      onBlur={(e) => {
+                        if (e.target.value.trim()) validatePhone(e.target.value);
+                      }}
+                      className={`bg-muted border-border text-foreground h-8 text-sm ${editPhoneError ? 'border-red-400' : ''}`}
                     />
+                    {editPhoneError && (
+                      <p className="text-xs text-red-400">{editPhoneError}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-muted-foreground text-xs">
@@ -640,9 +684,18 @@ export function ContactDetailView({
                     <Label className="text-muted-foreground text-xs">{t('email')}</Label>
                     <Input
                       value={editEmail}
-                      onChange={(e) => setEditEmail(e.target.value)}
-                      className="bg-muted border-border text-foreground h-8 text-sm"
+                      type="email"
+                      aria-invalid={!!editEmailError}
+                      onChange={(e) => {
+                        setEditEmail(e.target.value);
+                        if (editEmailError) setEditEmailError('');
+                      }}
+                      onBlur={(e) => validateEmail(e.target.value)}
+                      className={`bg-muted border-border text-foreground h-8 text-sm ${editEmailError ? 'border-red-400' : ''}`}
                     />
+                    {editEmailError && (
+                      <p className="text-xs text-red-400">{editEmailError}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-muted-foreground text-xs">{t('company')}</Label>
