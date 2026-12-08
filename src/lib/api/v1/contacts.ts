@@ -39,6 +39,27 @@ export class ContactError extends Error {
   }
 }
 
+export async function hasIntegratedDeal(
+  db: SupabaseClient,
+  accountId: string,
+  contactId: string
+): Promise<boolean> {
+  const { data, error } = await db
+    .from('deals')
+    .select('id')
+    .eq('contact_id', contactId)
+    .eq('account_id', accountId)
+    .eq('esta_integrado', true)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error('[api/v1/contacts] integration lock check failed:', error);
+    throw new ContactError('Failed to verify whether the contact can be updated', 500);
+  }
+  return data !== null;
+}
+
 type RawTagJoin = { tags: { id: string; name: string; color: string } | null };
 
 /** Flatten a `CONTACT_SELECT` row into the public contact shape. */

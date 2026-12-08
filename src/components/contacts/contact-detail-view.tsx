@@ -52,6 +52,7 @@ import { isValidEcuadorianMobile } from '@/lib/contacts/ecuador-mobile';
 import { isValidContactEmail } from '@/lib/contacts/email-validation';
 import { useCampanas } from '@/hooks/use-campanas';
 import { checkVentasByCedula } from '@/lib/contacts/check-ventas';
+import { getIntegratedContactIds } from '@/lib/contacts/integration-lock';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -73,6 +74,7 @@ export function ContactDetailView({
 
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isContactLocked, setIsContactLocked] = useState<boolean | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
 
   // Send template — lets the business initiate (or re-open) a conversation
@@ -122,6 +124,7 @@ export function ContactDetailView({
   const fetchContact = useCallback(async () => {
     if (!contactId) return;
     setLoading(true);
+    setIsContactLocked(null);
 
     const { data } = await supabase
       .from('contacts')
@@ -145,8 +148,17 @@ export function ContactDetailView({
       setEditEstado(data.estado ?? 'En Progreso');
       setEditCampanaId(data.campana_id ?? '');
     }
+
+    try {
+      const lockedContactIds = await getIntegratedContactIds(supabase, [contactId]);
+      setIsContactLocked(lockedContactIds.has(contactId));
+    } catch (error) {
+      console.error('[contacts/detail] integration lock check failed:', error);
+      toast.error(t('toastLockCheckFailed'));
+    }
+
     setLoading(false);
-  }, [contactId, supabase]);
+  }, [contactId, supabase, t]);
 
   const fetchTags = useCallback(async () => {
     if (!contactId) return;
@@ -274,6 +286,14 @@ export function ContactDetailView({
 
   async function saveDetails() {
     if (!contactId) return;
+    if (isContactLocked !== false) {
+      toast.error(
+        isContactLocked
+          ? t('contactLocked')
+          : t('lockStateUnavailable'),
+      );
+      return;
+    }
 
     if (!validateEmail(editEmail)) {
       toast.error(tForm('emailInvalid'));
@@ -304,7 +324,7 @@ export function ContactDetailView({
     const selectedCampana = campanas.find((c) => c.id === editCampanaId) ?? null;
 
     setSavingDetails(true);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('contacts')
       .update({
         name: editName.trim() || null,
@@ -320,10 +340,14 @@ export function ContactDetailView({
         campana_nombre: selectedCampana?.name ?? contact?.campana_nombre ?? null,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', contactId);
+      .eq('id', contactId)
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       toast.error(t('toastUpdateFailed'));
+    } else if (!data) {
+      toast.error(t('contactLocked'));
     } else {
       toast.success(t('toastUpdated'));
       fetchContact();
@@ -334,6 +358,14 @@ export function ContactDetailView({
 
   async function toggleTag(tagId: string) {
     if (!contactId) return;
+    if (isContactLocked !== false) {
+      toast.error(
+        isContactLocked
+          ? t('contactLocked')
+          : t('lockStateUnavailable'),
+      );
+      return;
+    }
     setSavingTags(true);
 
     const isSelected = contactTagIds.includes(tagId);
@@ -355,6 +387,14 @@ export function ContactDetailView({
 
   async function addNote() {
     if (!contactId || !newNote.trim()) return;
+    if (isContactLocked !== false) {
+      toast.error(
+        isContactLocked
+          ? t('contactLocked')
+          : t('lockStateUnavailable'),
+      );
+      return;
+    }
     setSavingNote(true);
 
     const {
@@ -385,13 +425,26 @@ export function ContactDetailView({
   }
 
   async function deleteNote(noteId: string) {
-    const { error } = await supabase
+    if (isContactLocked !== false) {
+      toast.error(
+        isContactLocked
+          ? t('contactLocked')
+          : t('lockStateUnavailable'),
+      );
+      return;
+    }
+
+    const { data, error } = await supabase
       .from('contact_notes')
       .delete()
-      .eq('id', noteId);
+      .eq('id', noteId)
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       toast.error(t('toastNoteDeleteFailed'));
+    } else if (!data) {
+      toast.error(t('contactLocked'));
     } else {
       setNotes((prev) => prev.filter((n) => n.id !== noteId));
       toast.success(t('toastNoteDeleted'));
@@ -400,14 +453,23 @@ export function ContactDetailView({
 
   async function saveCustomFields() {
     if (!contactId) return;
+    if (isContactLocked !== false) {
+      toast.error(
+        isContactLocked
+          ? t('contactLocked')
+          : t('lockStateUnavailable'),
+      );
+      return;
+    }
     setSavingCustom(true);
 
     try {
       // Delete existing values and re-insert
-      await supabase
+      const { error: deleteError } = await supabase
         .from('contact_custom_values')
         .delete()
         .eq('contact_id', contactId);
+      if (deleteError) throw deleteError;
 
       const rows = Object.entries(customValues)
         .filter(([, val]) => val.trim())
@@ -583,6 +645,17 @@ export function ContactDetailView({
               </div>
             </SheetHeader>
 
+            {isContactLocked !== false && (
+              <div
+                role="status"
+                className="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark-mode:text-amber-300"
+              >
+                {isContactLocked
+                  ? t('contactLocked')
+                  : t('lockStateUnavailable')}
+              </div>
+            )}
+
             {/* Tabs */}
             <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
               <TabsList className="bg-muted/50 border-b border-border mx-4 mt-3">
@@ -626,6 +699,7 @@ export function ContactDetailView({
                     <Input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
+                      disabled={isContactLocked !== false}
                       className="bg-muted border-border text-foreground h-8 text-sm"
                     />
                   </div>
@@ -637,6 +711,7 @@ export function ContactDetailView({
                       value={editPhone}
                       type="tel"
                       inputMode="tel"
+                      disabled={isContactLocked !== false}
                       aria-invalid={!!editPhoneError}
                       onChange={(e) => {
                         setEditPhone(e.target.value);
@@ -657,6 +732,7 @@ export function ContactDetailView({
                     </Label>
                     <Input
                       value={editIdentificacion}
+                      disabled={isContactLocked !== false}
                       onChange={(e) => {
                         setEditIdentificacion(e.target.value);
                         if (identificacionError) setIdentificacionError('');
@@ -676,6 +752,7 @@ export function ContactDetailView({
                     </Label>
                     <Input
                       value={editNombreCompleto}
+                      disabled={isContactLocked !== false}
                       onChange={(e) => setEditNombreCompleto(e.target.value)}
                       className="bg-muted border-border text-foreground h-8 text-sm"
                     />
@@ -685,6 +762,7 @@ export function ContactDetailView({
                     <Input
                       value={editEmail}
                       type="email"
+                      disabled={isContactLocked !== false}
                       aria-invalid={!!editEmailError}
                       onChange={(e) => {
                         setEditEmail(e.target.value);
@@ -701,6 +779,7 @@ export function ContactDetailView({
                     <Label className="text-muted-foreground text-xs">{t('company')}</Label>
                     <Input
                       value={editCompany}
+                      disabled={isContactLocked !== false}
                       onChange={(e) => setEditCompany(e.target.value)}
                       className="bg-muted border-border text-foreground h-8 text-sm"
                     />
@@ -710,7 +789,7 @@ export function ContactDetailView({
                     <select
                       value={editCampanaId}
                       onChange={(e) => setEditCampanaId(e.target.value)}
-                      disabled={loadingCampanas}
+                      disabled={loadingCampanas || isContactLocked !== false}
                       className="w-full h-8 rounded-md border border-border bg-muted px-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
                     >
                       <option value="">{t('campanaNone')}</option>
@@ -728,6 +807,7 @@ export function ContactDetailView({
                         <Input
                           value={editOrdenVenta}
                           onChange={(e) => setEditOrdenVenta(e.target.value)}
+                          disabled={isContactLocked !== false}
                           className="bg-muted border-border text-foreground h-8 text-sm"
                         />
                       </div>
@@ -736,6 +816,7 @@ export function ContactDetailView({
                         <select
                           value={editEstado}
                           onChange={(e) => setEditEstado(e.target.value as ContactStatus)}
+                          disabled={isContactLocked !== false}
                           className="w-full h-8 rounded-md border border-border bg-muted px-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                         >
                           {CONTACT_STATUS_OPTIONS.map((option) => (
@@ -750,6 +831,7 @@ export function ContactDetailView({
                           id="dv-biometria"
                           checked={editBiometria}
                           onCheckedChange={(checked) => setEditBiometria(checked === true)}
+                          disabled={isContactLocked !== false}
                         />
                         <Label htmlFor="dv-biometria" className="text-muted-foreground text-xs cursor-pointer">
                           {t('biometria')}
@@ -759,7 +841,7 @@ export function ContactDetailView({
                   )}
                   <Button
                     onClick={saveDetails}
-                    disabled={savingDetails || !!identificacionError}
+                    disabled={isContactLocked !== false || savingDetails || !!identificacionError}
                     className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
                     size="sm"
                   >
@@ -791,7 +873,7 @@ export function ContactDetailView({
                           <button
                             key={tag.id}
                             onClick={() => toggleTag(tag.id)}
-                            disabled={savingTags}
+                            disabled={isContactLocked !== false || savingTags}
                             className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer ${
                               selected
                                 ? 'ring-2 ring-primary ring-offset-1 ring-offset-border'
@@ -818,12 +900,13 @@ export function ContactDetailView({
                   <Textarea
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
+                    disabled={isContactLocked !== false}
                     placeholder={t('notesTab.placeholder')}
                     className="bg-muted border-border text-foreground placeholder:text-muted-foreground min-h-[60px] text-sm resize-none"
                   />
                   <Button
                     onClick={addNote}
-                    disabled={!newNote.trim() || savingNote}
+                    disabled={isContactLocked !== false || !newNote.trim() || savingNote}
                     className="bg-primary hover:bg-primary/90 text-primary-foreground"
                     size="sm"
                   >
@@ -857,6 +940,8 @@ export function ContactDetailView({
                           </p>
                           <button
                             onClick={() => deleteNote(note.id)}
+                            disabled={isContactLocked !== false}
+                            aria-label={t('notesTab.delete')}
                             className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all cursor-pointer shrink-0"
                           >
                             <Trash2 className="size-3.5" />
@@ -896,6 +981,7 @@ export function ContactDetailView({
                         </Label>
                         <Input
                           value={customValues[field.id] ?? ''}
+                          disabled={isContactLocked !== false}
                           onChange={(e) =>
                             setCustomValues((prev) => ({
                               ...prev,
@@ -909,7 +995,7 @@ export function ContactDetailView({
                     ))}
                     <Button
                       onClick={saveCustomFields}
-                      disabled={savingCustom}
+                      disabled={isContactLocked !== false || savingCustom}
                       className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
                       size="sm"
                     >

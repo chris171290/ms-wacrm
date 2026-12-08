@@ -49,6 +49,7 @@ import {
   SlidersHorizontal,
   Filter,
   X,
+  LockKeyhole,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
@@ -57,11 +58,16 @@ import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
+import {
+  getIntegratedContactIds,
+  type IntegratedContactLockState,
+} from '@/lib/contacts/integration-lock';
 
 const PAGE_SIZE = 25;
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
+  integrationLockState: IntegratedContactLockState;
 }
 
 export default function ContactsPage() {
@@ -80,14 +86,14 @@ export default function ContactsPage() {
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
-  const [editContact, setEditContact] = useState<Contact | null>(null);
+  const [editContact, setEditContact] = useState<ContactWithTags | null>(null);
   const [editContactTags, setEditContactTags] = useState<ContactTag[]>([]);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailContactId, setDetailContactId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Contact | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ContactWithTags | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // Bulk selection (page-scoped — only the loaded rows are selectable)
@@ -189,6 +195,15 @@ export default function ContactsPage() {
 
     // Fetch tags for these contacts
     const contactIds = contactRows.map((c) => c.id);
+    let lockedContactIds: Set<string> | null = null;
+    try {
+      lockedContactIds = await getIntegratedContactIds(supabase, contactIds);
+    } catch (error) {
+      console.error('[contacts] integration lock check failed:', error);
+      toast.error(t('toastFailedLockCheck'));
+    }
+    if (seq !== fetchSeq.current) return;
+
     const { data: contactTags } = await supabase
       .from('contact_tags')
       .select('contact_id, tag_id')
@@ -203,6 +218,12 @@ export default function ContactsPage() {
 
     const enriched: ContactWithTags[] = contactRows.map((c) => ({
       ...c,
+      integrationLockState:
+        lockedContactIds === null
+          ? 'unknown'
+          : lockedContactIds.has(c.id)
+            ? 'locked'
+            : 'unlocked',
       tags: (tagsByContact[c.id] ?? [])
         .map((tid) => tagsMap[tid])
         .filter(Boolean),
@@ -232,7 +253,15 @@ export default function ContactsPage() {
     setFormOpen(true);
   }
 
-  async function openEditForm(contact: Contact) {
+  async function openEditForm(contact: ContactWithTags) {
+    if (contact.integrationLockState !== 'unlocked') {
+      toast.error(
+        contact.integrationLockState === 'locked'
+          ? t('toastContactLocked')
+          : t('toastFailedLockCheck'),
+      );
+      return;
+    }
     const { data } = await supabase
       .from('contact_tags')
       .select('*')
@@ -247,24 +276,46 @@ export default function ContactsPage() {
     setDetailOpen(true);
   }
 
-  function confirmDelete(contact: Contact) {
+  function confirmDelete(contact: ContactWithTags) {
+    if (contact.integrationLockState !== 'unlocked') {
+      toast.error(
+        contact.integrationLockState === 'locked'
+          ? t('toastContactLocked')
+          : t('toastFailedLockCheck'),
+      );
+      return;
+    }
     setDeleteTarget(contact);
     setDeleteConfirmOpen(true);
   }
 
   async function handleDelete() {
     if (!deleteTarget) return;
+    if (deleteTarget.integrationLockState !== 'unlocked') {
+      toast.error(
+        deleteTarget.integrationLockState === 'locked'
+          ? t('toastContactLocked')
+          : t('toastFailedLockCheck'),
+      );
+      setDeleteConfirmOpen(false);
+      setDeleteTarget(null);
+      return;
+    }
     setDeleting(true);
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('contacts')
       .delete()
-      .eq('id', deleteTarget.id);
+      .eq('id', deleteTarget.id)
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       toast.error(
         error.code === '23503' ? t('toastContactHasDeals') : t('toastFailedDelete'),
       );
+    } else if (!data) {
+      toast.error(t('toastContactLocked'));
     } else {
       toast.success(t('toastDeleted'));
       fetchContacts();
@@ -275,17 +326,21 @@ export default function ContactsPage() {
     setDeleteTarget(null);
   }
 
+  const selectableContacts = contacts.filter(
+    (contact) => contact.integrationLockState === 'unlocked',
+  );
   const allOnPageSelected =
-    contacts.length > 0 && contacts.every((c) => selected.has(c.id));
-  const someOnPageSelected = contacts.some((c) => selected.has(c.id));
+    selectableContacts.length > 0 &&
+    selectableContacts.every((c) => selected.has(c.id));
+  const someOnPageSelected = selectableContacts.some((c) => selected.has(c.id));
 
   function toggleSelectAll() {
     setSelected((prev) => {
       const next = new Set(prev);
       if (allOnPageSelected) {
-        contacts.forEach((c) => next.delete(c.id));
+        selectableContacts.forEach((c) => next.delete(c.id));
       } else {
-        contacts.forEach((c) => next.add(c.id));
+        selectableContacts.forEach((c) => next.add(c.id));
       }
       return next;
     });
@@ -306,13 +361,28 @@ export default function ContactsPage() {
     setDeleting(true);
 
     const results = await Promise.all(
-      ids.map(async (id) => ({
-        id,
-        error: (await supabase.from('contacts').delete().eq('id', id)).error,
-      })),
+      ids.map(async (id) => {
+        const result = await supabase
+          .from('contacts')
+          .delete()
+          .eq('id', id)
+          .select('id')
+          .maybeSingle();
+        return { id, ...result };
+      }),
     );
-    const blocked = results.filter((r) => r.error?.code === '23503').length;
-    const failed = results.filter((r) => r.error && r.error.code !== '23503').length;
+    const blocked = results.filter(
+      (r) =>
+        r.error?.code === '23503' ||
+        r.error?.code === '42501' ||
+        (!r.error && !r.data),
+    ).length;
+    const failed = results.filter(
+      (r) =>
+        r.error &&
+        r.error.code !== '23503' &&
+        r.error.code !== '42501',
+    ).length;
     const deleted = results.length - blocked - failed;
 
     if (deleted > 0 && blocked === 0 && failed === 0) {
@@ -553,7 +623,7 @@ export default function ContactsPage() {
                   checked={allOnPageSelected}
                   indeterminate={!allOnPageSelected && someOnPageSelected}
                   onCheckedChange={toggleSelectAll}
-                  disabled={contacts.length === 0}
+                  disabled={selectableContacts.length === 0}
                   aria-label="Select all contacts on this page"
                 />
               </TableHead>
@@ -616,10 +686,23 @@ export default function ContactsPage() {
                       checked={selected.has(contact.id)}
                       onCheckedChange={() => toggleSelect(contact.id)}
                       aria-label={`Select ${contact.name || contact.phone}`}
+                      disabled={contact.integrationLockState !== 'unlocked'}
                     />
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <span className="inline-flex items-center gap-1.5">
+                      {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                      {contact.integrationLockState !== 'unlocked' && (
+                        <LockKeyhole
+                          className="size-3.5 text-amber-500"
+                          aria-label={
+                            contact.integrationLockState === 'locked'
+                              ? t('lockedContact')
+                              : t('lockStateUnavailable')
+                          }
+                        />
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell className="text-foreground">
                     {contact.nombre_completo || <span className="text-muted-foreground">-</span>}
@@ -691,6 +774,7 @@ export default function ContactsPage() {
                             e.stopPropagation();
                             openEditForm(contact);
                           }}
+                          disabled={contact.integrationLockState !== 'unlocked'}
                           className="text-popover-foreground focus:bg-muted focus:text-foreground"
                         >
                           <Pencil className="size-4" />
@@ -703,6 +787,7 @@ export default function ContactsPage() {
                             e.stopPropagation();
                             confirmDelete(contact);
                           }}
+                          disabled={contact.integrationLockState !== 'unlocked'}
                         >
                           <Trash2 className="size-4" />
                           {t('deleteAction')}
@@ -758,6 +843,7 @@ export default function ContactsPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         contact={editContact}
+        integrationLockState={editContact?.integrationLockState ?? 'unlocked'}
         contactTags={editContactTags}
         onSaved={() => {
           fetchContacts();

@@ -22,6 +22,7 @@ import {
   setContactTags,
   getContactById,
   resolveAuditUserId,
+  hasIntegratedDeal,
   ContactError,
 } from '@/lib/api/v1/contacts';
 
@@ -125,6 +126,14 @@ export async function POST(request: Request) {
     );
 
     if (Array.isArray(body.tags)) {
+      if (await hasIntegratedDeal(ctx.supabase, ctx.accountId, id)) {
+        return fail(
+          'contact_locked',
+          'This contact cannot be changed because it is linked to a deal integrated with Twenty.',
+          409
+        );
+      }
+
       await setContactTags(
         ctx.supabase,
         ctx.accountId,

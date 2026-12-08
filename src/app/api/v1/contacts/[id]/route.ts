@@ -14,6 +14,7 @@ import {
   getContactById,
   setContactTags,
   resolveAuditUserId,
+  hasIntegratedDeal,
   ContactError,
 } from '@/lib/api/v1/contacts';
 
@@ -51,6 +52,14 @@ export async function PATCH(
     // Verify the contact is in this account before mutating anything.
     const existing = await getContactById(ctx.supabase, ctx.accountId, id);
     if (!existing) return fail('not_found', 'Contact not found', 404);
+
+    if (await hasIntegratedDeal(ctx.supabase, ctx.accountId, id)) {
+      return fail(
+        'contact_locked',
+        'This contact cannot be changed because it is linked to a deal integrated with Twenty.',
+        409
+      );
+    }
 
     // Build a partial update from the provided scalar fields. A field
     // is updated only when its key is PRESENT (so omitted fields are

@@ -11,6 +11,10 @@ import { validarIdentificacionEcuador } from "@/lib/contacts/cedula-validator";
 import { isUniqueViolation } from "@/lib/contacts/dedupe";
 import { checkVentasByCedula } from "@/lib/contacts/check-ventas";
 import {
+  getIntegratedContactIds,
+  type IntegratedContactLockState,
+} from "@/lib/contacts/integration-lock";
+import {
   Phone,
   Mail,
   Copy,
@@ -35,12 +39,15 @@ interface ContactSidebarProps {
 function ContactQuickEdit({
   contact,
   onUpdated,
+  integrationLockState,
 }: {
   contact: Contact;
   onUpdated?: (contact: Contact) => void;
+  integrationLockState: IntegratedContactLockState;
 }) {
   const t = useTranslations("Inbox.sidebar");
   const canEdit = useCan("send-messages");
+  const isLocked = integrationLockState !== "unlocked";
   const [identificacion, setIdentificacion] = useState(contact.identificacion ?? "");
   const [nombreCompleto, setNombreCompleto] = useState(contact.nombre_completo ?? "");
   const [email, setEmail] = useState(contact.email ?? "");
@@ -78,6 +85,15 @@ function ContactQuickEdit({
   
 
   async function handleSave() {
+    if (isLocked) {
+      toast.error(
+        integrationLockState === "locked"
+          ? t("contactLocked")
+          : t("lockStateUnavailable"),
+      );
+      return;
+    }
+
     const ced = identificacion.trim();
     const mail = email.trim();
 
@@ -135,7 +151,7 @@ function ContactQuickEdit({
             onBlur={handleIdentificacionBlur}
             maxLength={13}
             inputMode="numeric"
-            disabled={!canEdit}
+            disabled={!canEdit || isLocked}
             placeholder={t("identificacionPlaceholder")}
             className={inputClass}
           />
@@ -148,7 +164,7 @@ function ContactQuickEdit({
           <input
             value={nombreCompleto}
             onChange={(e) => setNombreCompleto(e.target.value)}
-            disabled={!canEdit}
+            disabled={!canEdit || isLocked}
             placeholder={t("nombreCompletoPlaceholder")}
             className={inputClass}
           />
@@ -159,7 +175,7 @@ function ContactQuickEdit({
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            disabled={!canEdit}
+            disabled={!canEdit || isLocked}
             placeholder="correo@ejemplo.com"
             className={inputClass}
           />
@@ -168,7 +184,7 @@ function ContactQuickEdit({
           size="sm"
           className="w-full bg-primary hover:bg-primary/90"
           onClick={handleSave}
-          disabled={!canEdit || !dirty || saving || !!identificacionError}
+          disabled={!canEdit || isLocked || !dirty || saving || !!identificacionError}
         >
           {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : t("save")}
         </Button>
@@ -180,6 +196,7 @@ function ContactQuickEdit({
 export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
+  const tContact = useTranslations("Contacts.detailView");
 
   const { accountId } = useAuth();
   const [copied, setCopied] = useState(false);
@@ -188,9 +205,12 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
+  const [integrationLockState, setIntegrationLockState] =
+    useState<IntegratedContactLockState>("unknown");
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
+    setIntegrationLockState("unknown");
 
     const supabase = createClient();
 
@@ -223,7 +243,17 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
         }));
       setTags(mapped);
     }
-  }, [contact]);
+
+    try {
+      const lockedContactIds = await getIntegratedContactIds(supabase, [contact.id]);
+      setIntegrationLockState(
+        lockedContactIds.has(contact.id) ? "locked" : "unlocked",
+      );
+    } catch (error) {
+      console.error("[inbox/contact-sidebar] integration lock check failed:", error);
+      toast.error(tContact("toastLockCheckFailed"));
+    }
+  }, [contact, tContact]);
 
   // Load on contact change. setContactData/setTags run inside async
   // Supabase callbacks, not synchronously in the effect body.
@@ -244,6 +274,14 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
 
   const handleAddNote = useCallback(async () => {
     if (!contact || !newNote.trim()) return;
+    if (integrationLockState !== "unlocked") {
+      toast.error(
+        integrationLockState === "locked"
+          ? tContact("contactLocked")
+          : tContact("lockStateUnavailable"),
+      );
+      return;
+    }
     if (!accountId) return;
     setAddingNote(true);
 
@@ -269,7 +307,7 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
       setNewNote("");
     }
     setAddingNote(false);
-  }, [contact, newNote, accountId]);
+  }, [contact, newNote, accountId, integrationLockState, tContact]);
 
   if (!contact) {
     return (
@@ -331,8 +369,19 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
           <ContactQuickEdit
             key={`${contact.id}-${contact.updated_at}`}
             contact={contact}
+            integrationLockState={integrationLockState}
             onUpdated={onContactUpdated}
           />          
+          {integrationLockState !== "unlocked" && (
+            <p
+              role="status"
+              className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark-mode:text-amber-300"
+            >
+              {integrationLockState === "locked"
+                ? tContact("contactLocked")
+                : tContact("lockStateUnavailable")}
+            </p>
+          )}
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />
@@ -421,6 +470,7 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
                 <textarea
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
+                  disabled={integrationLockState !== "unlocked"}
                   placeholder={tSidebar("addNotePlaceholder")}
                   rows={2}
                   className="flex-1 resize-none rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
@@ -429,7 +479,7 @@ export function ContactSidebar({ contact, onContactUpdated }: ContactSidebarProp
                   size="sm"
                   className="h-auto bg-primary px-2 hover:bg-primary/90"
                   onClick={handleAddNote}
-                  disabled={!newNote.trim() || addingNote}
+                  disabled={integrationLockState !== "unlocked" || !newNote.trim() || addingNote}
                 >
                   <Plus className="h-3 w-3" />
                 </Button>

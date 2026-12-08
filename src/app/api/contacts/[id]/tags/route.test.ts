@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   add: vi.fn(),
   remove: vi.fn(),
+  getIntegratedContactIds: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/account', () => ({
@@ -26,6 +27,10 @@ vi.mock('@/lib/contacts/tag-write', () => ({
     }
   },
   removeContactTag: mocks.remove,
+}));
+
+vi.mock('@/lib/contacts/integration-lock', () => ({
+  getIntegratedContactIds: mocks.getIntegratedContactIds,
 }));
 
 import { DELETE, POST } from './route';
@@ -52,7 +57,9 @@ beforeEach(() => {
   mocks.requireRole.mockReset();
   mocks.add.mockReset();
   mocks.remove.mockReset();
+  mocks.getIntegratedContactIds.mockReset();
   mocks.requireRole.mockResolvedValue(context);
+  mocks.getIntegratedContactIds.mockResolvedValue(new Set());
 });
 
 describe('/api/contacts/[id]/tags', () => {
@@ -74,6 +81,15 @@ describe('/api/contacts/[id]/tags', () => {
   it('rejects a missing tag id before writing', async () => {
     const response = await POST(request('POST', {}), params);
     expect(response.status).toBe(400);
+    expect(mocks.add).not.toHaveBeenCalled();
+  });
+
+  it('rejects tag changes for a contact linked to an integrated deal', async () => {
+    mocks.getIntegratedContactIds.mockResolvedValue(new Set(['contact-1']));
+
+    const response = await POST(request('POST', { tag_id: 'tag-1' }), params);
+
+    expect(response.status).toBe(409);
     expect(mocks.add).not.toHaveBeenCalled();
   });
 

@@ -410,7 +410,9 @@
       "identificacionInvalid": "La cédula o RUC no es válido",
       "identificacionDuplicate": "Esa cédula ya está registrada en otro contacto",
       "emailInvalid": "El correo no es válido",
-      "toastVentasPrevias": "El cliente con el número de cédula {cedula} ya tiene {count} ventas ingresadas anteriormente"      
+      "toastVentasPrevias": "El cliente con el número de cédula {cedula} ya tiene {count} ventas ingresadas anteriormente",
+      "contactLocked": "No se puede modificar este contacto porque está relacionado con un negocio integrado a Majois CRM.",
+      "lockStateUnavailable": "No se pudo verificar si este contacto está bloqueado."
     },
     "aiBanner": {
       "pausedTitle": "El asistente de IA está pausado aquí",
@@ -439,6 +441,10 @@
       "clearSelection": "Borrar",
       "deleteSelected": "Eliminar seleccionados",
       "toastContactHasDeals": "No se puede eliminar el contacto porque tiene ventas relacionadas",
+      "toastContactLocked": "No se puede modificar este contacto porque está relacionado con un negocio integrado a Majois CRM.",
+      "toastFailedLockCheck": "No se pudo verificar si el contacto está bloqueado. Por seguridad, no se puede editar ni eliminar.",
+      "lockedContact": "Contacto bloqueado por integración con Majois CRM",
+      "lockStateUnavailable": "No se pudo verificar el bloqueo del contacto",
       "toastBulkPartial": "{deleted} contactos eliminados. {blocked} no se eliminaron porque tienen ventas relacionadas",      
       "tableColumns": {
         "name": "Nombre",
@@ -498,6 +504,8 @@
       "toastSuccessEdit": "Contacto actualizado con éxito",
       "toastError": "Error al guardar el contacto",
       "toastConflict": "Ya existe un contacto con este número de teléfono",
+      "contactLocked": "No se puede modificar este contacto porque está relacionado con un negocio integrado a Majois CRM.",
+      "lockStateUnavailable": "No se pudo verificar si este contacto está bloqueado.",
       "viewExisting": "Ver {name}",
       "dupExact": "Ya existe un contacto con este número de teléfono.",
       "dupSimilar": "Ya existe un contacto con un número muy similar.",
@@ -563,6 +571,7 @@
         "title": "Notas internas",
         "placeholder": "Escribe una nota...",
         "save": "Agregar nota",
+        "delete": "Eliminar nota",
         "noNotes": "Aún no hay notas."
       },
       "dealsTab": {
@@ -573,10 +582,13 @@
         "noTagsAvailable": "No hay etiquetas disponibles. Crea etiquetas en Configuración."
       },
       "sendTemplateBtn": "Enviar plantilla",
+      "contactLocked": "Este contacto está bloqueado porque está relacionado con un negocio integrado a Majois CRM. Sus datos, etiquetas, notas y campos personalizados no se pueden modificar.",
+      "lockStateUnavailable": "No se pudo verificar el estado de integración del contacto. Las modificaciones están deshabilitadas por seguridad.",
       "saveChangesBtn": "Guardar cambios",
       "saveCustomFieldsBtn": "Guardar campos personalizados",
       "toastPhoneRequired": "El número de teléfono es obligatorio",
       "toastUpdateFailed": "Error al actualizar el contacto",
+      "toastLockCheckFailed": "No se pudo verificar si el contacto está bloqueado.",
       "toastUpdated": "Contacto actualizado",
       "toastNotAuthenticated": "No autenticado",
       "toastNoteAddFailed": "Error al agregar la nota",

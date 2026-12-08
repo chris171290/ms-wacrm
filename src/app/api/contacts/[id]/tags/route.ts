@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events';
@@ -6,6 +7,7 @@ import {
   ContactTagWriteError,
   removeContactTag,
 } from '@/lib/contacts/tag-write';
+import { getIntegratedContactIds } from '@/lib/contacts/integration-lock';
 
 function tagWriteErrorResponse(error: ContactTagWriteError): NextResponse {
   return NextResponse.json({ error: error.message }, { status: error.status });
@@ -20,6 +22,27 @@ async function readTagId(request: Request): Promise<string | null> {
     : null;
 }
 
+async function contactLockResponse(
+  supabase: SupabaseClient,
+  contactId: string
+): Promise<NextResponse | null> {
+  try {
+    const lockedIds = await getIntegratedContactIds(supabase, [contactId]);
+    return lockedIds.has(contactId)
+      ? NextResponse.json(
+          { error: 'Contact is locked because it is linked to an integrated deal.' },
+          { status: 409 }
+        )
+      : null;
+  } catch (error) {
+    console.error('[contacts/tags] integration lock check failed:', error);
+    return NextResponse.json(
+      { error: 'Could not verify whether the contact is locked.' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -31,6 +54,8 @@ export async function POST(
     if (!tagId) {
       return NextResponse.json({ error: 'tag_id required' }, { status: 400 });
     }
+    const lockResponse = await contactLockResponse(ctx.supabase, contactId);
+    if (lockResponse) return lockResponse;
 
     const result = await addContactTagAndDispatch({
       db: ctx.supabase,
@@ -59,6 +84,8 @@ export async function DELETE(
     if (!tagId) {
       return NextResponse.json({ error: 'tag_id required' }, { status: 400 });
     }
+    const lockResponse = await contactLockResponse(ctx.supabase, contactId);
+    if (lockResponse) return lockResponse;
 
     await removeContactTag(ctx.supabase, {
       accountId: ctx.accountId,

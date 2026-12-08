@@ -388,7 +388,9 @@
       "deals": "딜",
       "noTags": "태그 없음",
       "noDeals": "딜 없음",
-      "addNotePlaceholder": "메모 추가..."
+      "addNotePlaceholder": "메모 추가...",
+      "contactLocked": "Twenty에 통합된 딜과 연결된 연락처는 변경할 수 없습니다.",
+      "lockStateUnavailable": "연락처 잠금 상태를 확인할 수 없습니다."
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -416,6 +418,11 @@
       "selectedCount": "{count}개 선택됨",
       "clearSelection": "지우기",
       "deleteSelected": "선택 항목 삭제",
+      "toastContactHasDeals": "딜과 연결된 연락처는 삭제할 수 없습니다.",
+      "toastContactLocked": "Twenty에 통합된 딜과 연결된 연락처는 변경할 수 없습니다.",
+      "toastFailedLockCheck": "연락처 잠금 상태를 확인할 수 없어 안전을 위해 수정 및 삭제를 비활성화했습니다.",
+      "lockedContact": "Twenty 통합으로 잠긴 연락처",
+      "lockStateUnavailable": "연락처 잠금 상태를 확인할 수 없습니다",
       "tableColumns": {
         "name": "이름",
         "phone": "전화번호",
@@ -472,6 +479,8 @@
       "toastSuccessEdit": "연락처가 업데이트되었습니다",
       "toastError": "연락처를 저장하지 못했습니다",
       "toastConflict": "이 전화번호를 가진 연락처가 이미 있습니다",
+      "contactLocked": "Twenty에 통합된 딜과 연결된 연락처는 변경할 수 없습니다.",
+      "lockStateUnavailable": "연락처 잠금 상태를 확인할 수 없습니다.",
       "viewExisting": "{name} 보기",
       "dupExact": "이 전화번호를 가진 연락처가 이미 있습니다.",
       "dupSimilar": "매우 유사한 번호를 가진 연락처가 이미 있습니다.",
@@ -524,6 +533,7 @@
         "title": "내부 메모",
         "placeholder": "메모를 작성하세요...",
         "save": "메모 추가",
+        "delete": "메모 삭제",
         "noNotes": "아직 메모가 없습니다."
       },
       "dealsTab": {
@@ -534,10 +544,13 @@
         "noTagsAvailable": "사용 가능한 태그가 없습니다. 설정에서 태그를 만드세요."
       },
       "sendTemplateBtn": "템플릿 보내기",
+      "contactLocked": "이 연락처는 Twenty에 통합된 딜과 연결되어 잠겼습니다. 정보, 태그, 메모 및 커스텀 필드를 변경할 수 없습니다.",
+      "lockStateUnavailable": "연락처의 통합 상태를 확인할 수 없어 안전을 위해 변경을 비활성화했습니다.",
       "saveChangesBtn": "변경 사항 저장",
       "saveCustomFieldsBtn": "커스텀 필드 저장",
       "toastPhoneRequired": "전화번호는 필수입니다",
       "toastUpdateFailed": "연락처를 업데이트하지 못했습니다",
+      "toastLockCheckFailed": "연락처 잠금 상태를 확인할 수 없습니다.",
       "toastUpdated": "연락처가 업데이트되었습니다",
       "toastNotAuthenticated": "인증되지 않았습니다",
       "toastNoteAddFailed": "메모를 추가하지 못했습니다",

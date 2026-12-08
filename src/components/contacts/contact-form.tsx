@@ -36,11 +36,13 @@ import { isValidEcuadorianMobile } from '@/lib/contacts/ecuador-mobile';
 import { isValidContactEmail } from '@/lib/contacts/email-validation';
 import { useCampanas } from '@/hooks/use-campanas';
 import { checkVentasByCedula } from '@/lib/contacts/check-ventas';
+import type { IntegratedContactLockState } from '@/lib/contacts/integration-lock';
 
 interface ContactFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contact?: Contact | null;
+  integrationLockState?: IntegratedContactLockState;
   contactTags?: ContactTag[];
   onSaved: () => void;
   /** Open an existing contact's detail view — used by the duplicate
@@ -52,6 +54,7 @@ export function ContactForm({
   open,
   onOpenChange,
   contact,
+  integrationLockState = 'unlocked',
   contactTags = [],
   onSaved,
   onViewExisting,
@@ -60,6 +63,7 @@ export function ContactForm({
   const supabase = createClient();
   const { accountId } = useAuth();
   const isEdit = !!contact;
+  const isLocked = isEdit && integrationLockState !== 'unlocked';
 
   const [name, setName] = useState('');
   const [nombreCompleto, setNombreCompleto] = useState('');
@@ -199,6 +203,14 @@ export function ContactForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isLocked) {
+      toast.error(
+        integrationLockState === 'locked'
+          ? t('contactLocked')
+          : t('lockStateUnavailable'),
+      );
+      return;
+    }
 
     if (!validateEmail(email)) {
       toast.error(t('emailInvalid'));
@@ -246,7 +258,7 @@ export function ContactForm({
       let contactId = contact?.id;
 
       if (isEdit && contactId) {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('contacts')
           .update({
             name: name.trim() || null,
@@ -262,8 +274,14 @@ export function ContactForm({
             estado,
             updated_at: new Date().toISOString(),
           })
-          .eq('id', contactId);
+          .eq('id', contactId)
+          .select('id')
+          .maybeSingle();
         if (error) throw error;
+        if (!data) {
+          toast.error(t('contactLocked'));
+          return;
+        }
       } else {
         const { data, error } = await supabase
           .from('contacts')
@@ -345,12 +363,27 @@ export function ContactForm({
           </DialogDescription>
         </DialogHeader>
 
+        {isLocked && (
+          <div
+            role="status"
+            className="mx-6 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark-mode:text-amber-300"
+          >
+            {integrationLockState === 'locked'
+              ? t('contactLocked')
+              : t('lockStateUnavailable')}
+          </div>
+        )}
+
         <form
           id="contact-form"
           onSubmit={handleSubmit}
           noValidate
-          className="space-y-4 overflow-y-auto px-6 py-4 flex-1 min-h-0"
+          className="overflow-y-auto px-6 py-4 flex-1 min-h-0"
         >
+          <fieldset
+            disabled={isLocked}
+            className="min-w-0 space-y-4 border-0 p-0"
+          >
           <div className="space-y-2">
             <Label htmlFor="cf-name" className="text-muted-foreground">
               {t('nameLabel')}
@@ -600,6 +633,7 @@ export function ContactForm({
               </div>
             )}
           </div>
+          </fieldset>
         </form>
         <DialogFooter className="mx-0 mb-0 px-6 py-4 border-t border-border rounded-b-xl shrink-0">
           <Button
@@ -613,7 +647,7 @@ export function ContactForm({
           <Button
             type="submit"
             form="contact-form"
-            disabled={saving || checkingDup || !!identificacionError || (!isEdit && !!dupMatch?.exact)}
+            disabled={isLocked || saving || checkingDup || !!identificacionError || (!isEdit && !!dupMatch?.exact)}
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             {saving && <Loader2 className="size-4 animate-spin" />}

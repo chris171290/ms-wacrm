@@ -390,7 +390,9 @@
       "deals": "Deals",
       "noTags": "No tags",
       "noDeals": "No deals",
-      "addNotePlaceholder": "Add a note..."
+      "addNotePlaceholder": "Add a note...",
+      "contactLocked": "This contact cannot be changed because it is linked to a deal integrated with Twenty.",
+      "lockStateUnavailable": "Could not verify whether this contact is locked."
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -418,6 +420,11 @@
       "selectedCount": "{count} selected",
       "clearSelection": "Clear",
       "deleteSelected": "Delete selected",
+      "toastContactHasDeals": "This contact cannot be deleted because it is linked to deals.",
+      "toastContactLocked": "This contact cannot be changed because it is linked to a deal integrated with Twenty.",
+      "toastFailedLockCheck": "Could not verify whether the contact is locked. Editing and deletion are disabled for safety.",
+      "lockedContact": "Contact locked by Twenty integration",
+      "lockStateUnavailable": "Could not verify the contact lock status",
       "tableColumns": {
         "name": "Name",
         "phone": "Phone",
@@ -474,6 +481,8 @@
       "toastSuccessEdit": "Contact updated successfully",
       "toastError": "Failed to save contact",
       "toastConflict": "A contact with this phone number already exists",
+      "contactLocked": "This contact cannot be changed because it is linked to a deal integrated with Twenty.",
+      "lockStateUnavailable": "Could not verify whether this contact is locked.",
       "viewExisting": "View {name}",
       "dupExact": "A contact with this phone number already exists.",
       "dupSimilar": "A contact with a very similar number already exists.",
@@ -534,6 +543,7 @@
         "title": "Internal Notes",
         "placeholder": "Write a note...",
         "save": "Add Note",
+        "delete": "Delete note",
         "noNotes": "No notes yet."
       },
       "dealsTab": {
@@ -544,10 +554,13 @@
         "noTagsAvailable": "No tags available. Create tags in Settings."
       },
       "sendTemplateBtn": "Send template",
+      "contactLocked": "This contact is locked because it is linked to a deal integrated with Twenty. Its details, tags, notes, and custom fields cannot be changed.",
+      "lockStateUnavailable": "Could not verify this contact's integration status. Changes are disabled for safety.",
       "saveChangesBtn": "Save Changes",
       "saveCustomFieldsBtn": "Save Custom Fields",
       "toastPhoneRequired": "Phone number is required",
       "toastUpdateFailed": "Failed to update contact",
+      "toastLockCheckFailed": "Could not verify whether this contact is locked.",
       "toastUpdated": "Contact updated",
       "toastNotAuthenticated": "Not authenticated",
       "toastNoteAddFailed": "Failed to add note",

@@ -441,10 +441,14 @@ export async function sendMessageToConversation(
     console.log(
       `[send-message] Auto-corrected contact phone: ${sanitizedPhone} → ${workingPhone}`
     );
-    await db
+    const { error: phoneUpdateError } = await supabaseAdmin()
       .from('contacts')
       .update({ phone: workingPhone })
-      .eq('id', contact.id);
+      .eq('id', contact.id)
+      .eq('account_id', accountId);
+    if (phoneUpdateError) {
+      console.error('[send-message] failed to persist corrected contact phone:', phoneUpdateError);
+    }
   }
 
   // Persist the sent message. Field names MUST match the messages
