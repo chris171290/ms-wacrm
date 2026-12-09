@@ -79,10 +79,9 @@ export function ContactForm({
   const [estado, setEstado] = useState<ContactStatus>('En Progreso');
   const [saving, setSaving] = useState(false);
 
-  // Duplicate-phone detection for NEW contacts. `exact` (same digits)
-  // hard-blocks the save; a fuzzy trunk-variant match only warns. The
-  // DB unique index (migration 022) is the real backstop — this is the
-  // friendly heads-up before we get there.
+  // Duplicate-phone detection for NEW contacts. Exact and fuzzy
+  // trunk-variant matches both block the save. The DB unique index
+  // (migration 022) is the backstop for exact normalized matches.
   const [dupMatch, setDupMatch] = useState<
     { contact: ExistingContact; exact: boolean } | null
   >(null);
@@ -236,9 +235,8 @@ export function ContactForm({
       return;
     }
 
-    // Hard-block an exact duplicate on create (the DB unique index is
-    // the real backstop; this avoids a round-trip + a raw error toast).
-    if (!isEdit && dupMatch?.exact) {
+    // Block a duplicate already found on blur before starting the save.
+    if (!isEdit && dupMatch) {
       toast.error(t('toastConflict'));
       return;
     }
@@ -254,6 +252,22 @@ export function ContactForm({
       const user = session?.user;
       if (!user) throw new Error('Not authenticated');
       if (!accountId) throw new Error('Your profile is not linked to an account.');
+
+      if (!isEdit) {
+        const existing = await findExistingContact(
+          supabase,
+          accountId,
+          phone.trim(),
+        );
+        if (existing) {
+          setDupMatch({
+            contact: existing,
+            exact: isExactMatch(existing, phone.trim()),
+          });
+          toast.error(t('toastConflict'));
+          return;
+        }
+      }
 
       let contactId = contact?.id;
 
@@ -418,11 +432,7 @@ export function ContactForm({
             />
             {dupMatch ? (
               <div
-                className={`flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs ${
-                  dupMatch.exact
-                    ? 'border-red-500/40 bg-red-500/10 text-red-300'
-                    : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                }`}
+                className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-2.5 py-2 text-xs text-red-300"
               >
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <div className="space-y-1">
@@ -647,7 +657,13 @@ export function ContactForm({
           <Button
             type="submit"
             form="contact-form"
-            disabled={isLocked || saving || checkingDup || !!identificacionError || (!isEdit && !!dupMatch?.exact)}
+            disabled={
+              isLocked ||
+              saving ||
+              checkingDup ||
+              !!identificacionError ||
+              (!isEdit && !!dupMatch)
+            }
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             {saving && <Loader2 className="size-4 animate-spin" />}
