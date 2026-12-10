@@ -152,6 +152,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
+  const showTeamName = !profileLoading && !!account?.team_name?.trim();
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -259,6 +260,18 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {showTeamName && account?.team_name && (
+          <div className="shrink-0 px-3 pt-3">
+            <div className="flex items-center gap-2 px-3 text-xs text-muted-foreground">
+              <UsersRound className="size-3.5 shrink-0" />
+              <span className="truncate" title={account.team_name}>
+                {account.team_name}
+              </span>
+            </div>
+            <div className="mt-3 border-t border-border" />
+          </div>
+        )}
 
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">

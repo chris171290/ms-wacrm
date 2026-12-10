@@ -1,0 +1,2 @@
+ALTER TABLE accounts
+  ADD COLUMN IF NOT EXISTS team_name TEXT;

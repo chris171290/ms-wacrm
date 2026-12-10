@@ -20,7 +20,7 @@ import { useTranslations } from "next-intl";
 import { SettingsPanelHead } from "./settings-panel-head";
 
 /**
- * Deals settings — account-wide default currency.
+ * Deals settings — account team name and default deal currency.
  *
  * One currency per account (issue #218): the chosen code seeds new
  * deals and formats every aggregated total. Existing deals keep their
@@ -32,6 +32,7 @@ export function DealsSettings() {
   const supabase = createClient();
   const {
     accountId,
+    account,
     defaultCurrency,
     canEditSettings,
     profileLoading,
@@ -39,6 +40,7 @@ export function DealsSettings() {
   } = useAuth();
 
   const [selected, setSelected] = useState(defaultCurrency);
+  const [teamName, setTeamName] = useState(account?.team_name ?? "");
   const [saving, setSaving] = useState(false);
   const t = useTranslations("Settings.deals");
 
@@ -48,14 +50,23 @@ export function DealsSettings() {
     setSelected(defaultCurrency);
   }, [defaultCurrency]);
 
-  const dirty = selected !== defaultCurrency;
+  useEffect(() => {
+    setTeamName(account?.team_name ?? "");
+  }, [account?.team_name]);
+
+  const dirty =
+    selected !== defaultCurrency ||
+    teamName.trim() !== (account?.team_name ?? "").trim();
 
   async function handleSave() {
     if (!accountId || !dirty) return;
     setSaving(true);
     const { error } = await supabase
       .from("accounts")
-      .update({ default_currency: selected })
+      .update({
+        team_name: teamName.trim() || null,
+        default_currency: selected,
+      })
       .eq("id", accountId);
     if (error) {
       toast.error(t("saveFailed"));
@@ -86,6 +97,20 @@ export function DealsSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="grid gap-2 sm:max-w-xs">
+            <Label htmlFor="team-name" className="text-muted-foreground">
+              {t("teamName")}
+            </Label>
+            <input
+              id="team-name"
+              type="text"
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+              disabled={!canEditSettings || profileLoading}
+              className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </div>
+
           <div className="grid gap-2 sm:max-w-xs">
             <Label className="text-muted-foreground">{t("currencyLabel")}</Label>
             <select

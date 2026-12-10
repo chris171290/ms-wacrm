@@ -1809,16 +1809,17 @@
       "networkError": "Could not reach the server"
     },
     "deals": {
-      "title": "Deals & currency",
-      "description": "The currency used for new deals and for pipeline and dashboard totals.",
+      "title": "Team & deals",
+      "description": "Configure your team name and the currency used for new deals and totals.",
+      "teamName": "Team name",
       "defaultCurrency": "Default currency",
       "defaultCurrencyDesc": "New deals default to this currency, and pipeline and dashboard totals are shown in it. Existing deals keep the currency they were saved with.",
       "currencyLabel": "Currency",
       "adminOnlyHint": "Only account admins can change the default currency.",
       "save": "Save",
       "saving": "Saving...",
-      "saveFailed": "Failed to save default currency",
-      "saveSuccess": "Default currency updated"
+      "saveFailed": "Failed to save settings",
+      "saveSuccess": "Settings saved"
     },
     "inbox": {
       "title": "Inbox",

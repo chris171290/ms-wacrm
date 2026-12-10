@@ -1970,16 +1970,17 @@
       "networkError": "No se pudo conectar con el servidor"
     },
     "deals": {
-      "title": "Negocios y moneda",
-      "description": "La moneda usada para los nuevos negocios y para los totales del embudo y el panel.",
+      "title": "Equipo y negocios",
+      "description": "Configura el nombre del equipo y la moneda usada para los nuevos negocios y los totales.",
+      "teamName": "Nombre del equipo",
       "defaultCurrency": "Moneda predeterminada",
       "defaultCurrencyDesc": "Los nuevos negocios usan esta moneda por defecto, y los totales del embudo y el panel se muestran en ella. Los negocios existentes conservan la moneda con la que se guardaron.",
       "currencyLabel": "Moneda",
       "adminOnlyHint": "Solo los administradores de la cuenta pueden cambiar la moneda predeterminada.",
       "save": "Guardar",
       "saving": "Guardando...",
-      "saveFailed": "Error al guardar la moneda predeterminada",
-      "saveSuccess": "Moneda predeterminada actualizada"
+      "saveFailed": "Error al guardar la configuración",
+      "saveSuccess": "Configuración guardada"
     },
     "inbox": {
       "title": "Bandeja de entrada",
