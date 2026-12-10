@@ -263,8 +263,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
         {showTeamName && account?.team_name && (
           <div className="shrink-0 px-3 pt-3">
-            <div className="flex items-center gap-2 px-3 text-xs text-muted-foreground">
-              <UsersRound className="size-3.5 shrink-0" />
+            <div className="flex items-center gap-2 px-3 text-sm font-bold">
+              <UsersRound className="size-4 shrink-0" />
               <span className="truncate" title={account.team_name}>
                 {account.team_name}
               </span>
