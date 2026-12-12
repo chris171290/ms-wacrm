@@ -97,10 +97,28 @@ export function PipelineTable({ stages, deals, onEditDeal }: PipelineTableProps)
         ),
       },
       {
+        id: "contactPhone",
+        className: "hidden md:table-cell",
+        sortValue: (d) => d.contact?.phone ?? null,
+        cell: (d) => d.contact?.phone || "—",
+      },
+      {
+        id: "assignedCellphone",
+        className: "hidden md:table-cell",
+        sortValue: (d) => d.celular_asignado ?? null,
+        cell: (d) => d.celular_asignado || "—",
+      },
+      {
         id: "identification",
         className: "hidden md:table-cell",
         sortValue: (d) => d.contact?.identificacion ?? null,
         cell: (d) => d.contact?.identificacion || "—",
+      },
+      {
+        id: "salesOrder",
+        className: "hidden xl:table-cell",
+        sortValue: (d) => d.orden_de_venta ?? null,
+        cell: (d) => d.orden_de_venta || "—",
       },
       {
         id: "product",
@@ -183,12 +201,6 @@ export function PipelineTable({ stages, deals, onEditDeal }: PipelineTableProps)
         className: "hidden xl:table-cell",
         sortValue: (d) => d.operadora ?? null,
         cell: (d) => d.operadora || "—",
-      },
-      {
-        id: "salesOrder",
-        className: "hidden xl:table-cell",
-        sortValue: (d) => d.orden_de_venta ?? null,
-        cell: (d) => d.orden_de_venta || "—",
       },
       {
         id: "activationDate",

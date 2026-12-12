@@ -644,6 +644,35 @@
     }
   },
   "Pipelines": {
+    "table": {
+      "columns": {
+        "client": "Client",
+        "contactPhone": "Contact phone",
+        "assignedCellphone": "Assigned mobile",
+        "identification": "Identification",
+        "product": "Product",
+        "value": "Value",
+        "stage": "Stage",
+        "status": "Status",
+        "assignee": "Assigned to",
+        "saleType": "Sale type",
+        "carrier": "Carrier",
+        "salesOrder": "Sales order",
+        "activationDate": "Activation date",
+        "createdAt": "Created",
+        "currency": "Currency"
+      },
+      "status": {
+        "open": "Open",
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "empty": "No deals match the filters",
+      "showing": "{from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next",
+      "sortBy": "Sort by {column}"
+    },
     "page": {
       "selectPipeline": "Select Pipeline",
       "noPipelinesYet": "No pipelines yet",

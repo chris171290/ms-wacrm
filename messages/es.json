@@ -678,6 +678,8 @@
     "table": {
       "columns": {
         "client": "Cliente",
+        "contactPhone": "Teléfono del contacto",
+        "assignedCellphone": "Celular asignado",
         "identification": "Identificación",
         "product": "Producto",
         "value": "Valor",

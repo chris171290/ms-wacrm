@@ -629,6 +629,35 @@
     }
   },
   "Pipelines": {
+    "table": {
+      "columns": {
+        "client": "고객",
+        "contactPhone": "연락처 전화번호",
+        "assignedCellphone": "배정된 휴대전화",
+        "identification": "신분증",
+        "product": "제품",
+        "value": "금액",
+        "stage": "단계",
+        "status": "상태",
+        "assignee": "담당자",
+        "saleType": "판매 유형",
+        "carrier": "통신사",
+        "salesOrder": "판매 주문",
+        "activationDate": "개통일",
+        "createdAt": "생성일",
+        "currency": "통화"
+      },
+      "status": {
+        "open": "진행 중",
+        "won": "성사",
+        "lost": "실패"
+      },
+      "empty": "필터와 일치하는 딜이 없습니다",
+      "showing": "{from}–{to} / {total}",
+      "previous": "이전",
+      "next": "다음",
+      "sortBy": "{column}순 정렬"
+    },
     "page": {
       "selectPipeline": "파이프라인 선택",
       "noPipelinesYet": "아직 파이프라인이 없습니다",
