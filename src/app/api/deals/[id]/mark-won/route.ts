@@ -4,6 +4,7 @@ import {
   createTwentyOpportunity,
   findOrCreateTwentyPerson,
   findTwentyWorkspaceMemberByEmail,
+  TwentyInvoiceSyncError,
   updateTwentyOpportunity,
   type CreateOpportunityInput,
 } from "@/lib/crm/twenty";
@@ -160,8 +161,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       console.error("[deals/mark-won] Twenty sync failed:", err);
       // Libera la reserva: el deal queda abierto para corregir y reintentar.
       await supabase.from("deals").update({ esta_integrado: false }).eq("id", dealId);
+      const errorMessage =
+        err instanceof TwentyInvoiceSyncError
+          ? err.rollbackFailed
+            ? "No se pudieron actualizar las facturas y algunos cambios no se revirtieron. La venta no se actualizó; contacta soporte antes de reintentar."
+            : "No se pudieron actualizar las facturas relacionadas en Majois CRM. La venta no se actualizó y puedes volver a intentar."
+          : "No se pudo sincronizar con Majois CRM. El negocio no se marcó como ganado.";
       return NextResponse.json(
-        { error: "No se pudo sincronizar con Majois CRM. El negocio no se marcó como ganado." },
+        { error: errorMessage },
         { status: 502 },
       );
     }

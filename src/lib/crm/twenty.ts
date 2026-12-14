@@ -250,6 +250,102 @@ export interface CreateOpportunityInput {
   celularAsignado?: string | null;
 }
 
+export class TwentyInvoiceSyncError extends Error {
+  constructor(
+    message: string,
+    readonly rollbackFailed = false,
+  ) {
+    super(message);
+    this.name = "TwentyInvoiceSyncError";
+  }
+}
+
+interface TwentyInvoice {
+  id: string;
+  ordenDeVenta: string | null;
+}
+
+async function patchTwentyInvoiceOrder(id: string, ordenDeVenta: string | null) {
+  const res = await fetch(`${TWENTY_BASE_URL}/rest/facturas/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    body: JSON.stringify({ ordenDeVenta }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Majois CRM: error al actualizar factura ${id} (${res.status}): ${await res.text().catch(() => "")}`,
+    );
+  }
+}
+
+async function updateTwentyInvoiceOrders(opportunityId: string, ordenDeVenta: string) {
+  const filter = `ventaRelacionadaId[eq]:"${sanitizeFilterValue(opportunityId)}"`;
+  let invoices: TwentyInvoice[];
+
+  try {
+    const res = await fetch(
+      `${TWENTY_BASE_URL}/rest/facturas?filter=${encodeURIComponent(filter)}`,
+      { method: "GET", headers: authHeaders(), cache: "no-store" },
+    );
+    if (!res.ok) {
+      throw new Error(
+        `Majois CRM: error al buscar facturas de la oportunidad (${res.status}): ${await res.text().catch(() => "")}`,
+      );
+    }
+
+    const json = await res.json();
+    const records = json?.data?.facturas;
+    if (!Array.isArray(records)) {
+      throw new Error("Majois CRM: respuesta inválida al buscar facturas de la oportunidad");
+    }
+    if (
+      records.some(
+        (invoice) =>
+          !invoice?.id ||
+          !Object.prototype.hasOwnProperty.call(invoice, "ordenDeVenta") ||
+          (invoice.ordenDeVenta !== null && typeof invoice.ordenDeVenta !== "string"),
+      )
+    ) {
+      throw new Error("Majois CRM: factura sin id u Orden de Venta válida");
+    }
+    invoices = records;
+  } catch (error) {
+    throw new TwentyInvoiceSyncError(
+      `Majois CRM: no se pudieron consultar las facturas relacionadas: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  const updated: TwentyInvoice[] = [];
+  try {
+    for (const invoice of invoices) {
+      if (invoice.ordenDeVenta === ordenDeVenta) continue;
+      await patchTwentyInvoiceOrder(invoice.id, ordenDeVenta);
+      updated.push(invoice);
+    }
+  } catch (error) {
+    const rollbackErrors: string[] = [];
+    for (const invoice of updated.reverse()) {
+      try {
+        await patchTwentyInvoiceOrder(invoice.id, invoice.ordenDeVenta);
+      } catch (rollbackError) {
+        rollbackErrors.push(
+          rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
+        );
+      }
+    }
+
+    const failure = error instanceof Error ? error.message : String(error);
+    const rollbackFailed = rollbackErrors.length > 0;
+    const rollbackMessage = rollbackFailed
+      ? `No se pudieron revertir todas las facturas: ${rollbackErrors.join("; ")}`
+      : "Se revirtieron las facturas actualizadas en este intento.";
+    throw new TwentyInvoiceSyncError(
+      `Majois CRM: falló la actualización de facturas (${failure}). ${rollbackMessage}`,
+      rollbackFailed,
+    );
+  }
+}
+
 function meshToTwentyText(mesh: boolean | null | undefined): "SI" | "NO" | null {
   if (mesh === null || mesh === undefined) return null;
   return mesh ? "SI" : "NO";
@@ -341,10 +437,13 @@ export async function updateTwentyOpportunity(
   id: string,
   input: CreateOpportunityInput,
 ): Promise<{ id: string } | null> {
+  const fields = buildOpportunityFields(input);
+  await updateTwentyInvoiceOrders(id, input.ordenDeVenta);
+
   const res = await fetch(`${TWENTY_BASE_URL}/rest/opportunities/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: authHeaders(),
-    body: JSON.stringify(buildOpportunityFields(input)),
+    body: JSON.stringify(fields),
   });
   if (res.status === 404) return null;
   if (!res.ok) {
