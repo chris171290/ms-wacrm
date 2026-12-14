@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { Pipeline, PipelineStage, Deal } from "@/types";
+import type { Pipeline, PipelineStage, Deal, TipoVenta } from "@/types";
+import { TIPO_VENTA_OPTIONS } from "@/lib/deals/constants";
 import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineTable } from "@/components/pipelines/pipeline-table";
 import {
@@ -124,6 +125,7 @@ export default function PipelinesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "won" | "lost">("all");
   const [agentFilter, setAgentFilter] = useState<string>("all");
+  const [saleTypeFilter, setSaleTypeFilter] = useState<TipoVenta | "all">("all");
   const [currentMonth] = useState(getCurrentMonthDateRange);
   const [dateFrom, setDateFrom] = useState(currentMonth.from);
   const [dateTo, setDateTo] = useState(currentMonth.to);
@@ -200,6 +202,7 @@ export default function PipelinesPage() {
     return deals.filter((d) => {
       if (statusFilter !== "all" && d.status !== statusFilter) return false;
       if (agentFilter !== "all" && d.assigned_to !== agentFilter) return false;
+      if (saleTypeFilter !== "all" && d.tipo_de_venta !== saleTypeFilter) return false;
       if (dateFrom && (!d.fecha_alta || d.fecha_alta < dateFrom)) return false;
       if (dateTo && (!d.fecha_alta || d.fecha_alta > dateTo)) return false;
       if (q) {
@@ -213,15 +216,17 @@ export default function PipelinesPage() {
       }
       return true;
     });
-  }, [deals, statusFilter, agentFilter, dateFrom, dateTo, searchQuery]);
+  }, [deals, statusFilter, agentFilter, saleTypeFilter, dateFrom, dateTo, searchQuery]);
 
   const hasActiveFilters =
-    !!searchQuery || statusFilter !== "all" || agentFilter !== "all" || !!dateFrom || !!dateTo;
+    !!searchQuery || statusFilter !== "all" || agentFilter !== "all" ||
+    saleTypeFilter !== "all" || !!dateFrom || !!dateTo;
 
   function clearFilters() {
     setSearchQuery("");
     setStatusFilter("all");
     setAgentFilter("all");
+    setSaleTypeFilter("all");
     setDateFrom("");
     setDateTo("");
   }
@@ -578,6 +583,25 @@ export default function PipelinesPage() {
                 <option value="open">{t("filterOpen")}</option>
                 <option value="won">{t("filterWon")}</option>
                 <option value="lost">{t("filterLost")}</option>
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
+
+            <div className="relative">
+              <select
+                value={saleTypeFilter}
+                onChange={(e) => setSaleTypeFilter(e.target.value as TipoVenta | "all")}
+                className="h-9 appearance-none rounded-lg border border-border bg-muted py-0 pl-2.5 pr-8 text-sm text-foreground outline-none focus:border-primary"
+              >
+                <option value="all">{t("filterAllSaleTypes")}</option>
+                {TIPO_VENTA_OPTIONS.map((saleType) => (
+                  <option key={saleType} value={saleType}>
+                    {saleType}
+                  </option>
+                ))}
               </select>
               <ChevronDown
                 aria-hidden="true"

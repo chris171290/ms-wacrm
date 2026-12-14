@@ -730,6 +730,7 @@
       "filterWon": "Ganado",
       "filterLost": "Perdido",
       "filterAllAgents": "Todos los agentes",
+      "filterAllSaleTypes": "Todos los tipos de venta",
       "dateFromLabel": "Desde",
       "dateToLabel": "Hasta",
       "clearFilters": "Limpiar filtros",
