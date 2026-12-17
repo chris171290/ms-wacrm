@@ -71,7 +71,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // ownerId es obligatorio: es como Twenty identifica a quién pertenece la
     // venta. Se resuelve ANTES de tocar nada para no dejar datos huérfanos.
-    let owner: { id: string } | null;
+    let owner: { id: string; name: string } | null;
     try {
       owner = deal.assignee?.email
         ? await findTwentyWorkspaceMemberByEmail(deal.assignee.email)
@@ -138,6 +138,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         googleMapsLink: deal.google_maps_link,
         ordenDeVenta: deal.orden_de_venta,
         ownerId: owner.id,
+        salesExecutiveName: owner.name,
         tipoDeVenta: deal.tipo_de_venta,
         operadora: deal.operadora,
         fechaAlta: deal.fecha_alta,

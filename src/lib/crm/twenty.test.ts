@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createTwentyOpportunity,
+  findTwentyWorkspaceMemberByEmail,
   TwentyInvoiceSyncError,
   updateTwentyOpportunity,
   type CreateOpportunityInput,
@@ -10,6 +11,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
+
+function invoice(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'invoice-1',
+    ordenDeVenta: 'OV-1',
+    name: 'Jane Old',
+    ci: '0987654321',
+    ejecutivoDeVentas: 'Old Executive',
+    formaDePago: 'OTROS',
+    monto: { amountMicros: 100_000_000 },
+    nombreDelContacto: 'Jane Old',
+    supervisorDeVentas: 'Old Supervisor',
+    telefono: { primaryPhoneNumber: '999111111' },
+    telefonoAsignado: { primaryPhoneNumber: '999000000' },
+    ...overrides,
+  };
+}
 
 describe('createTwentyOpportunity', () => {
   it("sends the contact phone in Twenty's telefono field separately from celularAsignado", async () => {
@@ -38,6 +56,7 @@ describe('createTwentyOpportunity', () => {
       fechaAlta: '2026-12-03',
       ci: '0912345678',
       celularAsignado: '0991234567',
+      salesExecutiveName: 'Alex Agent',
     };
 
     await createTwentyOpportunity(input);
@@ -50,6 +69,30 @@ describe('createTwentyOpportunity', () => {
       additionalPhones: [],
     });
     expect(body.celularAsignado).toBe('0991234567');
+  });
+});
+
+describe('findTwentyWorkspaceMemberByEmail', () => {
+  it('returns the CRM member id and concatenated first and last name', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: {
+              workspaceMembers: [
+                { id: 'member-1', name: { firstName: 'Alex', lastName: 'Agent' } },
+              ],
+            },
+          }),
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('MAJOIS_CRM_API_TOKEN', 'test-token');
+
+    await expect(findTwentyWorkspaceMemberByEmail('alex@example.com')).resolves.toEqual({
+      id: 'member-1',
+      name: 'Alex Agent',
+    });
   });
 });
 
@@ -69,18 +112,15 @@ describe('updateTwentyOpportunity', () => {
     operadora: 'Claro',
     fechaAlta: '2026-12-03',
     ci: '0912345678',
+    celularAsignado: '0991234567',
+    salesExecutiveName: 'Alex Agent',
   };
 
   it('updates related invoices before updating the opportunity', async () => {
     const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
       if (init?.method === 'GET') {
         return new Response(JSON.stringify({
-          data: {
-            facturas: [
-              { id: 'invoice-1', ordenDeVenta: 'OV-1' },
-              { id: 'invoice-2', ordenDeVenta: 'OV-1' },
-            ],
-          },
+          data: { facturas: [invoice(), invoice({ id: 'invoice-2' })] },
         }));
       }
       return new Response(JSON.stringify({ data: { updateOpportunity: { id: 'opp-1' } } }));
@@ -99,27 +139,67 @@ describe('updateTwentyOpportunity', () => {
       ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-2', 'PATCH'],
       ['https://ecufonemire.majoissolutions.com/rest/opportunities/opp-1', 'PATCH'],
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+    const expectedInvoicePatch = {
       ordenDeVenta: 'OV-2',
-    });
-    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
-      ordenDeVenta: 'OV-2',
-    });
+      name: 'Jane Doe',
+      ci: '0912345678',
+      ejecutivoDeVentas: 'Alex Agent',
+      formaDePago: 'EFECTIVO',
+      monto: { amountMicros: 25_000_000 },
+      nombreDelContacto: 'Jane Doe',
+      supervisorDeVentas: 'Alfredo Pinto',
+      telefono: { primaryPhoneNumber: '999178675' },
+      telefonoAsignado: { primaryPhoneNumber: '991234567' },
+    };
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual(expectedInvoicePatch);
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual(expectedInvoicePatch);
   });
 
-  it('does not update the opportunity if an invoice update fails and reverts prior updates', async () => {
+  it('does not patch invoices when their values already match the deal', async () => {
     const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
       if (init?.method === 'GET') {
         return new Response(JSON.stringify({
           data: {
             facturas: [
-              { id: 'invoice-1', ordenDeVenta: 'OV-1' },
-              { id: 'invoice-2', ordenDeVenta: 'OV-1' },
+              invoice({
+                ordenDeVenta: 'OV-2',
+                name: 'Jane Doe',
+                ci: '0912345678',
+                ejecutivoDeVentas: 'Alex Agent',
+                formaDePago: 'EFECTIVO',
+                monto: { amountMicros: 25_000_000 },
+                nombreDelContacto: 'Jane Doe',
+                supervisorDeVentas: 'Alfredo Pinto',
+                telefono: { primaryPhoneNumber: '999178675' },
+                telefonoAsignado: { primaryPhoneNumber: '991234567' },
+              }),
             ],
           },
         }));
       }
-      if (String(url).endsWith('/facturas/invoice-2')) {
+      return new Response(JSON.stringify({ data: { updateOpportunity: { id: 'opp-1' } } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('MAJOIS_CRM_API_TOKEN', 'test-token');
+
+    await updateTwentyOpportunity('opp-1', input);
+
+    expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual(['GET', 'PATCH']);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/opportunities/opp-1');
+  });
+
+  it('does not update the opportunity if an invoice update fails and reverts prior updates', async () => {
+    let failedInvoicePatchCount = 0;
+    const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method === 'GET') {
+        return new Response(JSON.stringify({
+          data: { facturas: [invoice(), invoice({ id: 'invoice-2' })] },
+        }));
+      }
+      if (
+        String(url).endsWith('/facturas/invoice-2') &&
+        failedInvoicePatchCount++ === 0
+      ) {
         return new Response('CRM unavailable', { status: 500 });
       }
       return new Response('{}');
@@ -138,10 +218,20 @@ describe('updateTwentyOpportunity', () => {
       ],
       ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-1', 'PATCH'],
       ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-2', 'PATCH'],
+      ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-2', 'PATCH'],
       ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-1', 'PATCH'],
     ]);
     expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))).toEqual({
       ordenDeVenta: 'OV-1',
+      name: 'Jane Old',
+      ci: '0987654321',
+      ejecutivoDeVentas: 'Old Executive',
+      formaDePago: 'OTROS',
+      monto: { amountMicros: 100_000_000 },
+      nombreDelContacto: 'Jane Old',
+      supervisorDeVentas: 'Old Supervisor',
+      telefono: { primaryPhoneNumber: '999111111' },
+      telefonoAsignado: { primaryPhoneNumber: '999000000' },
     });
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/opportunities/'))).toBe(
       false,

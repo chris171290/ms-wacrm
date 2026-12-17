@@ -248,6 +248,7 @@ export interface CreateOpportunityInput {
   ci: string;
   contactPhone: string;
   celularAsignado?: string | null;
+  salesExecutiveName: string;
 }
 
 export class TwentyInvoiceSyncError extends Error {
@@ -263,13 +264,35 @@ export class TwentyInvoiceSyncError extends Error {
 interface TwentyInvoice {
   id: string;
   ordenDeVenta: string | null;
+  name: string | null;
+  ci: string | null;
+  ejecutivoDeVentas: string | null;
+  formaDePago: string | null;
+  monto: { amountMicros: number };
+  nombreDelContacto: string | null;
+  supervisorDeVentas: string | null;
+  telefono: { primaryPhoneNumber: string | null };
+  telefonoAsignado: { primaryPhoneNumber: string | null };
 }
 
-async function patchTwentyInvoiceOrder(id: string, ordenDeVenta: string | null) {
+interface TwentyInvoicePatch {
+  ordenDeVenta?: string | null;
+  name?: string | null;
+  ci?: string | null;
+  ejecutivoDeVentas?: string | null;
+  formaDePago?: string | null;
+  monto?: { amountMicros: number };
+  nombreDelContacto?: string | null;
+  supervisorDeVentas?: string | null;
+  telefono?: { primaryPhoneNumber: string | null };
+  telefonoAsignado?: { primaryPhoneNumber: string | null };
+}
+
+async function patchTwentyInvoice(id: string, fields: TwentyInvoicePatch) {
   const res = await fetch(`${TWENTY_BASE_URL}/rest/facturas/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: authHeaders(),
-    body: JSON.stringify({ ordenDeVenta }),
+    body: JSON.stringify(fields),
   });
   if (!res.ok) {
     throw new Error(
@@ -278,7 +301,56 @@ async function patchTwentyInvoiceOrder(id: string, ordenDeVenta: string | null) 
   }
 }
 
-async function updateTwentyInvoiceOrders(opportunityId: string, ordenDeVenta: string) {
+function buildTwentyInvoiceChanges(
+  invoice: TwentyInvoice,
+  input: CreateOpportunityInput,
+): { changes: TwentyInvoicePatch; previous: TwentyInvoicePatch } {
+  const changes: TwentyInvoicePatch = {};
+  const previous: TwentyInvoicePatch = {};
+  const setIfChanged = <K extends keyof TwentyInvoicePatch>(
+    key: K,
+    current: TwentyInvoice[K],
+    next: TwentyInvoicePatch[K],
+  ) => {
+    if (current !== next) {
+      Object.assign(changes, { [key]: next });
+      Object.assign(previous, { [key]: current });
+    }
+  };
+
+  const ordenDeVenta = input.ordenDeVenta;
+  const formaDePago = mapFormaDePago(input.formaDePago);
+  const amountMicros = Math.round(input.amount * 1_000_000);
+  const telefono = buildTwentyPhone(input.contactPhone).primaryPhoneNumber;
+  const telefonoAsignado = buildTwentyPhone(input.celularAsignado).primaryPhoneNumber;
+  const supervisorDeVentas = "Alfredo Pinto";
+
+  setIfChanged("ordenDeVenta", invoice.ordenDeVenta, ordenDeVenta);
+  setIfChanged("name", invoice.name, input.contactName);
+  setIfChanged("ci", invoice.ci, input.ci);
+  setIfChanged("ejecutivoDeVentas", invoice.ejecutivoDeVentas, input.salesExecutiveName);
+  setIfChanged("formaDePago", invoice.formaDePago, formaDePago);
+  if (invoice.monto.amountMicros !== amountMicros) {
+    changes.monto = { amountMicros };
+    previous.monto = { amountMicros: invoice.monto.amountMicros };
+  }
+  setIfChanged("nombreDelContacto", invoice.nombreDelContacto, input.contactName);
+  setIfChanged("supervisorDeVentas", invoice.supervisorDeVentas, supervisorDeVentas);
+  if (invoice.telefono.primaryPhoneNumber !== telefono) {
+    changes.telefono = { primaryPhoneNumber: telefono };
+    previous.telefono = { primaryPhoneNumber: invoice.telefono.primaryPhoneNumber };
+  }
+  if (invoice.telefonoAsignado.primaryPhoneNumber !== telefonoAsignado) {
+    changes.telefonoAsignado = { primaryPhoneNumber: telefonoAsignado };
+    previous.telefonoAsignado = {
+      primaryPhoneNumber: invoice.telefonoAsignado.primaryPhoneNumber,
+    };
+  }
+
+  return { changes, previous };
+}
+
+async function syncTwentyInvoices(opportunityId: string, input: CreateOpportunityInput) {
   const filter = `ventaRelacionadaId[eq]:"${sanitizeFilterValue(opportunityId)}"`;
   let invoices: TwentyInvoice[];
 
@@ -303,10 +375,31 @@ async function updateTwentyInvoiceOrders(opportunityId: string, ordenDeVenta: st
         (invoice) =>
           !invoice?.id ||
           !Object.prototype.hasOwnProperty.call(invoice, "ordenDeVenta") ||
-          (invoice.ordenDeVenta !== null && typeof invoice.ordenDeVenta !== "string"),
+          !Object.prototype.hasOwnProperty.call(invoice, "name") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "ci") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "ejecutivoDeVentas") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "formaDePago") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "monto") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "nombreDelContacto") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "supervisorDeVentas") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "telefono") ||
+          !Object.prototype.hasOwnProperty.call(invoice, "telefonoAsignado") ||
+          ["ordenDeVenta", "name", "ci", "ejecutivoDeVentas", "formaDePago", "nombreDelContacto", "supervisorDeVentas"].some(
+            (field) =>
+              invoice[field] !== null && typeof invoice[field] !== "string",
+          ) ||
+          !invoice.monto ||
+          typeof invoice.monto.amountMicros !== "number" ||
+          !Number.isFinite(invoice.monto.amountMicros) ||
+          !invoice.telefono ||
+          (invoice.telefono.primaryPhoneNumber !== null &&
+            typeof invoice.telefono.primaryPhoneNumber !== "string") ||
+          !invoice.telefonoAsignado ||
+          (invoice.telefonoAsignado.primaryPhoneNumber !== null &&
+            typeof invoice.telefonoAsignado.primaryPhoneNumber !== "string"),
       )
     ) {
-      throw new Error("Majois CRM: factura sin id u Orden de Venta válida");
+      throw new Error("Majois CRM: factura con campos incompletos o inválidos");
     }
     invoices = records;
   } catch (error) {
@@ -315,18 +408,19 @@ async function updateTwentyInvoiceOrders(opportunityId: string, ordenDeVenta: st
     );
   }
 
-  const updated: TwentyInvoice[] = [];
+  const updated: { id: string; previous: TwentyInvoicePatch }[] = [];
   try {
     for (const invoice of invoices) {
-      if (invoice.ordenDeVenta === ordenDeVenta) continue;
-      await patchTwentyInvoiceOrder(invoice.id, ordenDeVenta);
-      updated.push(invoice);
+      const { changes, previous } = buildTwentyInvoiceChanges(invoice, input);
+      if (Object.keys(changes).length === 0) continue;
+      updated.push({ id: invoice.id, previous });
+      await patchTwentyInvoice(invoice.id, changes);
     }
   } catch (error) {
     const rollbackErrors: string[] = [];
     for (const invoice of updated.reverse()) {
       try {
-        await patchTwentyInvoiceOrder(invoice.id, invoice.ordenDeVenta);
+        await patchTwentyInvoice(invoice.id, invoice.previous);
       } catch (rollbackError) {
         rollbackErrors.push(
           rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
@@ -351,7 +445,9 @@ function meshToTwentyText(mesh: boolean | null | undefined): "SI" | "NO" | null 
   return mesh ? "SI" : "NO";
 }
 
-export async function findTwentyWorkspaceMemberByEmail(email: string): Promise<{ id: string } | null> {
+export async function findTwentyWorkspaceMemberByEmail(
+  email: string,
+): Promise<{ id: string; name: string } | null> {
   const filter = `userEmail[eq]:"${email}"`;
   const url = `${TWENTY_BASE_URL}/rest/workspaceMembers?filter=${encodeURIComponent(filter)}`;
 
@@ -362,7 +458,14 @@ export async function findTwentyWorkspaceMemberByEmail(email: string): Promise<{
 
   const json = await res.json();
   const member = json?.data?.workspaceMembers?.[0];
-  return member?.id ? { id: member.id } : null;
+  if (!member?.id) return null;
+  const firstName = String(member.name?.firstName ?? "").trim();
+  const lastName = String(member.name?.lastName ?? "").trim();
+  const name = [firstName, lastName].filter(Boolean).join(" ");
+  if (!name) {
+    throw new Error("Majois CRM: el usuario asignado no tiene nombre y apellido configurados");
+  }
+  return { id: member.id, name };
 }
 
 
@@ -438,7 +541,7 @@ export async function updateTwentyOpportunity(
   input: CreateOpportunityInput,
 ): Promise<{ id: string } | null> {
   const fields = buildOpportunityFields(input);
-  await updateTwentyInvoiceOrders(id, input.ordenDeVenta);
+  await syncTwentyInvoices(id, input);
 
   const res = await fetch(`${TWENTY_BASE_URL}/rest/opportunities/${encodeURIComponent(id)}`, {
     method: "PATCH",
