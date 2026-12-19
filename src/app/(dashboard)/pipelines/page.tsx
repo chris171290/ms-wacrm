@@ -335,7 +335,13 @@ export default function PipelinesPage() {
 
   const refreshDeals = useCallback(async () => {
     if (!selectedPipelineId) return;
-    setDeals(await loadDeals(selectedPipelineId));
+    const refreshedDeals = await loadDeals(selectedPipelineId);
+    setDeals(refreshedDeals);
+    setEditingDeal((currentDeal) =>
+      currentDeal
+        ? refreshedDeals.find((deal) => deal.id === currentDeal.id) ?? currentDeal
+        : currentDeal,
+    );
   }, [loadDeals, selectedPipelineId]);
 
   const handleDealMoved = useCallback(

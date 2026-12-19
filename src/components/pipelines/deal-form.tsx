@@ -56,7 +56,7 @@ interface DealFormProps {
   pipelineId: string;
   stages: PipelineStage[];
   defaultStageId?: string;
-  onSaved: () => void;
+  onSaved: () => void | Promise<void>;
 }
 
 export function DealForm({
@@ -155,7 +155,7 @@ export function DealForm({
       salesOrder: deal.orden_de_venta,
     }).catch((err) => console.error("[audit] unlock:", err));
     toast.success(t("toastUnlocked"));
-    onSaved();
+    await onSaved();
   }
 
   // Reset the form fields every time the sheet opens or its input
