@@ -12,7 +12,7 @@ import { isValidContactEmail } from "@/lib/contacts/email-validation";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { supabase } = await requireRole("agent");
+    const { supabase, accountId, userId } = await requireRole("agent");
     const { id: dealId } = await params;
 
     const { data: deal, error } = await supabase
@@ -113,6 +113,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     let person: { id: string };
     let opportunity: { id: string };
     let updatedExisting = false;
+    let integrationPayload: CreateOpportunityInput | null = null;
     try {
       person = await findOrCreateTwentyPerson({
         name: clientName,
@@ -124,7 +125,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         googleMapsLink: deal.google_maps_link,
       });
 
-      const payload: CreateOpportunityInput = {
+      integrationPayload = {
         contactName: clientName,
         pointOfContactId: person.id,
         contactPhone: deal.contact.phone,
@@ -149,14 +150,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // Re-integración (deal desbloqueado): se actualiza la oportunidad que ya
       // existe en lugar de crear otra. Si Twenty ya no la tiene, se crea.
       const existing = deal.twenty_opportunity_id
-        ? await updateTwentyOpportunity(deal.twenty_opportunity_id, payload)
+        ? await updateTwentyOpportunity(deal.twenty_opportunity_id, integrationPayload)
         : null;
 
       if (existing) {
         opportunity = existing;
         updatedExisting = true;
       } else {
-        opportunity = await createTwentyOpportunity(payload);
+        opportunity = await createTwentyOpportunity(integrationPayload);
       }
     } catch (err) {
       console.error("[deals/mark-won] Twenty sync failed:", err);
@@ -186,6 +187,35 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           twentyPersonId: person.id,
           twentyOpportunityId: opportunity.id,
         },
+        { status: 500 },
+      );
+    }
+
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const ipAddress = forwardedFor
+      ? forwardedFor.split(",")[0].trim()
+      : request.headers.get("x-real-ip")?.trim() || null;
+    const { data: actor } = await supabase
+      .from("profiles")
+      .select("full_name, email")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const { error: auditError } = await supabase.from("audit_activity_logs").insert({
+      account_id: accountId,
+      user_id: userId,
+      user_name: actor?.full_name ?? actor?.email ?? null,
+      ip_address: ipAddress,
+      module: "Deal",
+      record_id: dealId,
+      sales_order: deal.orden_de_venta,
+      operation: "Integrar",
+      payload: integrationPayload,
+    });
+    if (auditError) {
+      console.error("[deals/mark-won] audit insert error:", auditError);
+      return NextResponse.json(
+        { error: "La venta se integró pero no se pudo registrar la auditoría. Contacta soporte." },
         { status: 500 },
       );
     }

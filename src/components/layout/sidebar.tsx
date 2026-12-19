@@ -29,6 +29,7 @@ import {
   Workflow,
   X,
   Zap,
+  ShieldCheck,
 } from "lucide-react";
 import { hasMinRole, type AccountRole } from "@/lib/auth/roles";
 import Image from "next/image";
@@ -88,6 +89,7 @@ interface NavItem {
   href: string;
   labelKey: string;
   icon: typeof LayoutDashboard;
+  minRole?: AccountRole;
   /**
    * When true, the nav row renders a small "Beta" chip after the label.
    * Purely informational — doesn't affect routing or access.
@@ -101,6 +103,7 @@ const navItems: NavItem[] = [
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
+  { href: "/audit", labelKey: "audit", icon: ShieldCheck, minRole: "owner" },
   //{ href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
   // { href: "/automations", labelKey: "automations", icon: Zap },
   // { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
@@ -195,6 +198,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const visibleManuals = accountRole
     ? manualItems.filter((m) => hasMinRole(accountRole, m.minRole))
     : [];
+  const visibleNavItems = accountRole
+    ? navItems.filter((item) => !item.minRole || hasMinRole(accountRole, item.minRole))
+    : navItems.filter((item) => !item.minRole);
 
   return (
     <>
@@ -276,7 +282,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const isActive =
                 pathname === item.href ||
                 (item.href !== "/dashboard" && pathname.startsWith(item.href));

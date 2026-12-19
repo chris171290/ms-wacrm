@@ -47,6 +47,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { getMissingContactFields } from "@/lib/contacts/completeness";
 import { DealAttachments } from "@/components/pipelines/deal-attachments";
 import { uploadStagedAttachments, type StagedAttachment } from "@/lib/deals/attachments-client";
+import { recordAuditEvent } from "@/lib/audit/client";
 
 interface DealFormProps {
   open: boolean;
@@ -146,6 +147,13 @@ export function DealForm({
       toast.error(t("toastFailedUnlock"));
       return;
     }
+    await recordAuditEvent({
+      module: "Deal",
+      recordId: deal.id,
+      operation: "Desbloquear",
+      payload: { esta_integrado: { before: true, after: false }, status: { before: deal.status, after: "open" } },
+      salesOrder: deal.orden_de_venta,
+    }).catch((err) => console.error("[audit] unlock:", err));
     toast.success(t("toastUnlocked"));
     onSaved();
   }
@@ -368,6 +376,13 @@ export function DealForm({
         setSaving(false);
         return;
       }
+      await recordAuditEvent({
+        module: "Deal",
+        recordId: deal.id,
+        operation: "Actualizar",
+        payload,
+        salesOrder: payload.orden_de_venta ? String(payload.orden_de_venta) : deal.orden_de_venta,
+      }).catch((err) => console.error("[audit] deal update:", err));
     } else {
       const {
         data: { session },
@@ -393,6 +408,13 @@ export function DealForm({
         setSaving(false);
         return;
       }
+      await recordAuditEvent({
+        module: "Deal",
+        recordId: created.id,
+        operation: "Crear",
+        payload,
+        salesOrder: payload.orden_de_venta ? String(payload.orden_de_venta) : null,
+      }).catch((err) => console.error("[audit] deal create:", err));
       newDealId = created.id as string;
     }
 
@@ -526,6 +548,13 @@ export function DealForm({
       toast.error(t("toastFailedDelete"));
       return;
     }
+    await recordAuditEvent({
+      module: "Deal",
+      recordId: deal.id,
+      operation: "Eliminar",
+      payload: null,
+      salesOrder: deal.orden_de_venta,
+    }).catch((err) => console.error("[audit] deal delete:", err));
     toast.success(t("toastDeleted"));
     setConfirmDelete(false);
     onOpenChange(false);

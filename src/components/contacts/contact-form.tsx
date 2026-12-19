@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
+import { recordAuditEvent } from '@/lib/audit/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag, ContactStatus } from '@/types';
 import {
@@ -270,24 +271,24 @@ export function ContactForm({
       }
 
       let contactId = contact?.id;
+      const contactPayload = {
+        name: name.trim() || null,
+        nombre_completo: nombreCompleto.trim() || null,
+        phone: phone.trim(),
+        identificacion: identificacion.trim(),
+        campana_id: campanaId || null,
+        campana_nombre: selectedCampana?.name ?? (isEdit ? contact?.campana_nombre : null) ?? null,
+        email: email.trim() || null,
+        company: company.trim() || null,
+        biometria,
+        orden_venta: ordenVenta.trim() || null,
+        estado,
+      };
 
       if (isEdit && contactId) {
         const { data, error } = await supabase
           .from('contacts')
-          .update({
-            name: name.trim() || null,
-            nombre_completo: nombreCompleto.trim() || null,
-            phone: phone.trim(),
-            identificacion: identificacion.trim(),
-            campana_id: campanaId || null,
-            campana_nombre: selectedCampana?.name ?? (isEdit ? contact?.campana_nombre : null) ?? null,
-            email: email.trim() || null,
-            company: company.trim() || null,
-            biometria,
-            orden_venta: ordenVenta.trim() || null,
-            estado,
-            updated_at: new Date().toISOString(),
-          })
+          .update({ ...contactPayload, updated_at: new Date().toISOString() })
           .eq('id', contactId)
           .select('id')
           .maybeSingle();
@@ -296,29 +297,32 @@ export function ContactForm({
           toast.error(t('contactLocked'));
           return;
         }
+        await recordAuditEvent({
+          module: 'Contacto',
+          recordId: contactId,
+          operation: 'Actualizar',
+          payload: contactPayload,
+        }).catch((err) => console.error('[audit] contact update:', err));
       } else {
         const { data, error } = await supabase
           .from('contacts')
           .insert({
             user_id: user.id,
             account_id: accountId,
-            name: name.trim() || null,
-            nombre_completo: nombreCompleto.trim() || null,
-            phone: phone.trim(),
-            identificacion: identificacion.trim(),
-            campana_id: campanaId || null,
-            campana_nombre: selectedCampana?.name ?? null,
-            email: email.trim() || null,
-            company: company.trim() || null,
-            biometria,
-            orden_venta: ordenVenta.trim() || null,
-            estado,
+            ...contactPayload,
             origen: 'sistema',
           })
           .select('id')
           .single();
         if (error) throw error;
         contactId = data.id;
+        const createdContactId = data.id;
+        await recordAuditEvent({
+          module: 'Contacto',
+          recordId: createdContactId,
+          operation: 'Crear',
+          payload: contactPayload,
+        }).catch((err) => console.error('[audit] contact create:', err));
       }
 
       // Sync tags

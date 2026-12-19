@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { recordAuditEvent } from "@/lib/audit/client";
 import type { Pipeline, PipelineStage, Deal, TipoVenta } from "@/types";
 import { TIPO_VENTA_OPTIONS } from "@/lib/deals/constants";
 import { PipelineBoard } from "@/components/pipelines/pipeline-board";
@@ -340,6 +341,7 @@ export default function PipelinesPage() {
   const handleDealMoved = useCallback(
     async (dealId: string, newStageId: string) => {
       // Optimistic update — board already animated; just persist.
+      const deal = deals.find((item) => item.id === dealId);
       setDeals((prev) =>
         prev.map((d) => (d.id === dealId ? { ...d, stage_id: newStageId } : d)),
       );
@@ -350,9 +352,17 @@ export default function PipelinesPage() {
       if (error) {
         toast.error(t("toastFailedMoveDeal"));
         refreshDeals();
+      } else {
+        await recordAuditEvent({
+          module: "Deal",
+          recordId: dealId,
+          operation: "Actualizar",
+          payload: { stage_id: newStageId },
+          salesOrder: deal?.orden_de_venta,
+        }).catch((err) => console.error("[audit] deal stage move:", err));
       }
     },
-    [supabase, refreshDeals, t],
+    [supabase, refreshDeals, t, deals],
   );
 
   const handleAddDeal = useCallback(

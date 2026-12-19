@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { recordAuditEvent } from '@/lib/audit/client';
 import type { Contact, Tag, ContactTag } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -317,6 +318,12 @@ export default function ContactsPage() {
     } else if (!data) {
       toast.error(t('toastContactLocked'));
     } else {
+      await recordAuditEvent({
+        module: 'Contacto',
+        recordId: deleteTarget.id,
+        operation: 'Eliminar',
+        payload: null,
+      }).catch((err) => console.error('[audit] contact delete:', err));
       toast.success(t('toastDeleted'));
       fetchContacts();
     }
@@ -384,6 +391,16 @@ export default function ContactsPage() {
         r.error.code !== '42501',
     ).length;
     const deleted = results.length - blocked - failed;
+    await Promise.all(
+      results
+        .filter((r) => r.data)
+        .map((r) => recordAuditEvent({
+          module: 'Contacto',
+          recordId: r.id,
+          operation: 'Eliminar',
+          payload: null,
+        }).catch((err) => console.error('[audit] contact bulk delete:', err))),
+    );
 
     if (deleted > 0 && blocked === 0 && failed === 0) {
       toast.success(t('toastBulkDeleted', { count: deleted }));
