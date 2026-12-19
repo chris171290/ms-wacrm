@@ -148,11 +148,47 @@ describe('updateTwentyOpportunity', () => {
       monto: { amountMicros: 25_000_000 },
       nombreDelContacto: 'Jane Doe',
       supervisorDeVentas: 'Alfredo Pinto',
-      telefono: { primaryPhoneNumber: '999178675' },
-      telefonoAsignado: { primaryPhoneNumber: '991234567' },
+      telefono: {
+        primaryPhoneNumber: '999178675',
+        primaryPhoneCountryCode: 'EC',
+        primaryPhoneCallingCode: '+593',
+        additionalPhones: [],
+      },
+      telefonoAsignado: {
+        primaryPhoneNumber: '991234567',
+        primaryPhoneCountryCode: 'EC',
+        primaryPhoneCallingCode: '+593',
+        additionalPhones: [],
+      },
     };
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual(expectedInvoicePatch);
     expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual(expectedInvoicePatch);
+  });
+
+  it('uses Ecuador country fields for a nine-digit invoice phone', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method === 'GET') {
+        return new Response(JSON.stringify({
+          data: { facturas: [invoice()] },
+        }));
+      }
+      return new Response(JSON.stringify({ data: { updateOpportunity: { id: 'opp-1' } } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('MAJOIS_CRM_API_TOKEN', 'test-token');
+
+    await updateTwentyOpportunity('opp-1', {
+      ...input,
+      contactPhone: '969425222',
+    });
+
+    const invoiceBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(invoiceBody.telefono).toEqual({
+      primaryPhoneNumber: '969425222',
+      primaryPhoneCountryCode: 'EC',
+      primaryPhoneCallingCode: '+593',
+      additionalPhones: [],
+    });
   });
 
   it('does not patch invoices when their values already match the deal', async () => {
@@ -170,8 +206,18 @@ describe('updateTwentyOpportunity', () => {
                 monto: { amountMicros: 25_000_000 },
                 nombreDelContacto: 'Jane Doe',
                 supervisorDeVentas: 'Alfredo Pinto',
-                telefono: { primaryPhoneNumber: '999178675' },
-                telefonoAsignado: { primaryPhoneNumber: '991234567' },
+                telefono: {
+                  primaryPhoneNumber: '999178675',
+                  primaryPhoneCountryCode: 'EC',
+                  primaryPhoneCallingCode: '+593',
+                  additionalPhones: [],
+                },
+                telefonoAsignado: {
+                  primaryPhoneNumber: '991234567',
+                  primaryPhoneCountryCode: 'EC',
+                  primaryPhoneCallingCode: '+593',
+                  additionalPhones: [],
+                },
               }),
             ],
           },

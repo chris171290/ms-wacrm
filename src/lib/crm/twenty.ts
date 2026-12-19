@@ -271,8 +271,15 @@ interface TwentyInvoice {
   monto: { amountMicros: number };
   nombreDelContacto: string | null;
   supervisorDeVentas: string | null;
-  telefono: { primaryPhoneNumber: string | null };
-  telefonoAsignado: { primaryPhoneNumber: string | null };
+  telefono: TwentyPhone;
+  telefonoAsignado: TwentyPhone;
+}
+
+interface TwentyPhone {
+  primaryPhoneNumber: string | null;
+  primaryPhoneCountryCode?: string | null;
+  primaryPhoneCallingCode?: string | null;
+  additionalPhones?: unknown[];
 }
 
 interface TwentyInvoicePatch {
@@ -284,8 +291,8 @@ interface TwentyInvoicePatch {
   monto?: { amountMicros: number };
   nombreDelContacto?: string | null;
   supervisorDeVentas?: string | null;
-  telefono?: { primaryPhoneNumber: string | null };
-  telefonoAsignado?: { primaryPhoneNumber: string | null };
+  telefono?: TwentyPhone;
+  telefonoAsignado?: TwentyPhone;
 }
 
 async function patchTwentyInvoice(id: string, fields: TwentyInvoicePatch) {
@@ -321,8 +328,8 @@ function buildTwentyInvoiceChanges(
   const ordenDeVenta = input.ordenDeVenta;
   const formaDePago = mapFormaDePago(input.formaDePago);
   const amountMicros = Math.round(input.amount * 1_000_000);
-  const telefono = buildTwentyPhone(input.contactPhone).primaryPhoneNumber;
-  const telefonoAsignado = buildTwentyPhone(input.celularAsignado).primaryPhoneNumber;
+  const telefono = buildTwentyPhone(input.contactPhone);
+  const telefonoAsignado = buildTwentyPhone(input.celularAsignado);
   const supervisorDeVentas = "Alfredo Pinto";
 
   setIfChanged("ordenDeVenta", invoice.ordenDeVenta, ordenDeVenta);
@@ -336,14 +343,30 @@ function buildTwentyInvoiceChanges(
   }
   setIfChanged("nombreDelContacto", invoice.nombreDelContacto, input.contactName);
   setIfChanged("supervisorDeVentas", invoice.supervisorDeVentas, supervisorDeVentas);
-  if (invoice.telefono.primaryPhoneNumber !== telefono) {
-    changes.telefono = { primaryPhoneNumber: telefono };
-    previous.telefono = { primaryPhoneNumber: invoice.telefono.primaryPhoneNumber };
+  if (
+    invoice.telefono.primaryPhoneNumber !== telefono.primaryPhoneNumber ||
+    invoice.telefono.primaryPhoneCountryCode !== telefono.primaryPhoneCountryCode ||
+    invoice.telefono.primaryPhoneCallingCode !== telefono.primaryPhoneCallingCode
+  ) {
+    changes.telefono = telefono;
+    previous.telefono = {
+      primaryPhoneNumber: invoice.telefono.primaryPhoneNumber,
+      primaryPhoneCountryCode: invoice.telefono.primaryPhoneCountryCode,
+      primaryPhoneCallingCode: invoice.telefono.primaryPhoneCallingCode,
+      additionalPhones: invoice.telefono.additionalPhones,
+    };
   }
-  if (invoice.telefonoAsignado.primaryPhoneNumber !== telefonoAsignado) {
-    changes.telefonoAsignado = { primaryPhoneNumber: telefonoAsignado };
+  if (
+    invoice.telefonoAsignado.primaryPhoneNumber !== telefonoAsignado.primaryPhoneNumber ||
+    invoice.telefonoAsignado.primaryPhoneCountryCode !== telefonoAsignado.primaryPhoneCountryCode ||
+    invoice.telefonoAsignado.primaryPhoneCallingCode !== telefonoAsignado.primaryPhoneCallingCode
+  ) {
+    changes.telefonoAsignado = telefonoAsignado;
     previous.telefonoAsignado = {
       primaryPhoneNumber: invoice.telefonoAsignado.primaryPhoneNumber,
+      primaryPhoneCountryCode: invoice.telefonoAsignado.primaryPhoneCountryCode,
+      primaryPhoneCallingCode: invoice.telefonoAsignado.primaryPhoneCallingCode,
+      additionalPhones: invoice.telefonoAsignado.additionalPhones,
     };
   }
 
