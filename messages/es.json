@@ -833,6 +833,8 @@
       "toastFailedDelete": "Error al eliminar el negocio",
       "toastDeleted": "Negocio eliminado",
       "noContactsFound": "Contacto no encontrado",
+      "loadingContacts": "Cargando contactos...",
+      "toastFailedLoadContacts": "Error al cargar los contactos",
       "product": "Producto",
       "nombreCompleto": "Nombre completo del contacto",
       "noProduct": "Sin producto",

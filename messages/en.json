@@ -747,7 +747,10 @@
       "toastMarkedLost": "Marked as lost",
       "toastReopened": "Deal reopened",
       "toastFailedDelete": "Failed to delete deal",
-      "toastDeleted": "Deal deleted"
+      "toastDeleted": "Deal deleted",
+      "noContactsFound": "Contact not found",
+      "loadingContacts": "Loading contacts...",
+      "toastFailedLoadContacts": "Failed to load contacts"
     },
     "settings": {
       "managePipeline": "Manage Pipeline",

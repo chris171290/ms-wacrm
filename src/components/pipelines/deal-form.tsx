@@ -111,6 +111,7 @@ export function DealForm({
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
   const [linkedConversation, setLinkedConversation] =
     useState<Conversation | null>(null);
 
@@ -225,18 +226,71 @@ export function DealForm({
     if (!open) return;
     let cancelled = false;
     (async () => {
-      const [c, p] = await Promise.all([
-        supabase.from("contacts").select("*").order("name"),
-        supabase.from("profiles").select("*").order("full_name"),
-      ]);
-      if (cancelled) return;
-      setContacts((c.data ?? []) as Contact[]);
-      setProfiles((p.data ?? []) as Profile[]);
+      setLoadingContacts(true);
+      const pageSize = 1000;
+      const allContacts: Contact[] = [];
+      const allProfiles: Profile[] = [];
+      let contactsError: { message?: string } | null = null;
+      let profilesError: { message?: string } | null = null;
+
+      try {
+        for (let from = 0; ; from += pageSize) {
+          const to = from + pageSize - 1;
+          const { data, error } = await supabase
+            .from("contacts")
+            .select("*")
+            .order("name")
+            .order("id")
+            .range(from, to);
+
+          if (cancelled) return;
+          if (error) {
+            contactsError = error;
+            break;
+          }
+
+          const rows = (data ?? []) as Contact[];
+          allContacts.push(...rows);
+          if (rows.length < pageSize) break;
+        }
+
+        for (let from = 0; ; from += pageSize) {
+          const to = from + pageSize - 1;
+          const { data, error } = await supabase
+            .from("profiles")
+            .select("*")
+            .order("full_name")
+            .order("id")
+            .range(from, to);
+
+          if (cancelled) return;
+          if (error) {
+            profilesError = error;
+            break;
+          }
+
+          const rows = (data ?? []) as Profile[];
+          allProfiles.push(...rows);
+          if (rows.length < pageSize) break;
+        }
+      } finally {
+        if (!cancelled) {
+          setContacts(allContacts);
+          setProfiles(allProfiles);
+          setLoadingContacts(false);
+          if (contactsError) {
+            toast.error(t("toastFailedLoadContacts"));
+            console.error("Failed to load deal contacts:", contactsError);
+          } else if (profilesError) {
+            console.error("Failed to load deal profiles:", profilesError);
+          }
+        }
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [open, supabase]);
+  }, [open, supabase, t]);
 
   // Cierra el dropdown al hacer click afuera
   useEffect(() => {
@@ -681,7 +735,12 @@ export function DealForm({
 
                 {contactDropdownOpen && (
                   <div className="absolute top-full left-0 z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-lg">
-                    {filteredContacts.length === 0 ? (
+                    {loadingContacts ? (
+                      <p className="flex items-center gap-2 p-3 text-xs text-muted-foreground">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        {t("loadingContacts")}
+                      </p>
+                    ) : filteredContacts.length === 0 ? (
                       <p className="p-3 text-xs text-muted-foreground">
                         {t("noContactsFound")}
                       </p>
