@@ -118,19 +118,13 @@ export function DealForm({
   const [contactQuery, setContactQuery] = useState("");
   const [contactDropdownOpen, setContactDropdownOpen] = useState(false);
   const contactWrapperRef = useRef<HTMLDivElement>(null);
+  const contactSearchSequenceRef = useRef(0);
 
   const [saving, setSaving] = useState(false);
   const [stagedAttachments, setStagedAttachments] = useState<StagedAttachment[]>([]);
   const [statusAction, setStatusAction] = useState<DealStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  function normalize(s: string) {
-    return s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-  }
 
   function contactLabel(c: Contact) {
     return c.nombre_completo?.trim() || c.name || c.phone || "";
@@ -221,39 +215,16 @@ export function DealForm({
     }, [open, deal, defaultStageId, stages, defaultCurrency, isAgent]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Load supporting data once the sheet is open
+  // Load profiles and the currently selected contact once the sheet is open.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     (async () => {
-      setLoadingContacts(true);
       const pageSize = 1000;
-      const allContacts: Contact[] = [];
       const allProfiles: Profile[] = [];
-      let contactsError: { message?: string } | null = null;
       let profilesError: { message?: string } | null = null;
 
       try {
-        for (let from = 0; ; from += pageSize) {
-          const to = from + pageSize - 1;
-          const { data, error } = await supabase
-            .from("contacts")
-            .select("*")
-            .order("name")
-            .order("id")
-            .range(from, to);
-
-          if (cancelled) return;
-          if (error) {
-            contactsError = error;
-            break;
-          }
-
-          const rows = (data ?? []) as Contact[];
-          allContacts.push(...rows);
-          if (rows.length < pageSize) break;
-        }
-
         for (let from = 0; ; from += pageSize) {
           const to = from + pageSize - 1;
           const { data, error } = await supabase
@@ -273,15 +244,22 @@ export function DealForm({
           allProfiles.push(...rows);
           if (rows.length < pageSize) break;
         }
+
+        if (deal?.contact_id) {
+          const { data, error } = await supabase
+            .from("contacts")
+            .select("*")
+            .eq("id", deal.contact_id)
+            .maybeSingle();
+          if (cancelled) return;
+          if (!error && data) {
+            setContacts([data as Contact]);
+          }
+        }
       } finally {
         if (!cancelled) {
-          setContacts(allContacts);
           setProfiles(allProfiles);
-          setLoadingContacts(false);
-          if (contactsError) {
-            toast.error(t("toastFailedLoadContacts"));
-            console.error("Failed to load deal contacts:", contactsError);
-          } else if (profilesError) {
+          if (profilesError) {
             console.error("Failed to load deal profiles:", profilesError);
           }
         }
@@ -290,7 +268,7 @@ export function DealForm({
     return () => {
       cancelled = true;
     };
-  }, [open, supabase, t]);
+  }, [open, supabase, deal?.contact_id]);
 
   // Cierra el dropdown al hacer click afuera
   useEffect(() => {
@@ -306,18 +284,54 @@ export function DealForm({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const filteredContacts = useMemo(() => {
-    const q = normalize(contactQuery.trim());
-    if (!q) return contacts;
-    return contacts.filter((c) => {
-      const haystack = normalize(
-        [c.name, c.nombre_completo, c.identificacion, c.email, c.phone]
-          .filter(Boolean)
-          .join(" "),
-      );
-      return haystack.includes(q);
-    });
-  }, [contacts, contactQuery]);
+  useEffect(() => {
+    if (!open || !contactDropdownOpen) return;
+
+    const timeoutId = window.setTimeout(async () => {
+      const sequence = ++contactSearchSequenceRef.current;
+      const term = contactQuery.trim();
+      setLoadingContacts(true);
+
+      try {
+        let query = supabase
+          .from("contacts")
+          .select("*")
+          .order("name")
+          .order("id")
+          .range(0, 49);
+
+        if (term) {
+          const like = `%${term.replace(/[%_\\]/g, "\\$&")}%`;
+          query = query.or(
+            `name.ilike.${like},nombre_completo.ilike.${like},identificacion.ilike.${like},phone.ilike.${like},email.ilike.${like}`,
+          );
+        }
+
+        const { data, error } = await query;
+        if (sequence !== contactSearchSequenceRef.current) return;
+        if (error) {
+          setContacts([]);
+          toast.error(t("toastFailedLoadContacts"));
+          console.error("Failed to search deal contacts:", error);
+          return;
+        }
+
+        setContacts((data ?? []) as Contact[]);
+      } finally {
+        if (sequence === contactSearchSequenceRef.current) {
+          setLoadingContacts(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      contactSearchSequenceRef.current += 1;
+      setLoadingContacts(false);
+    };
+  }, [open, contactDropdownOpen, contactQuery, supabase, t]);
+
+  const filteredContacts = contacts;
 
   // Fetch linked conversation for the selected contact (newest open one).
   // Clearing on no-selection is sync with prop state; the populated
