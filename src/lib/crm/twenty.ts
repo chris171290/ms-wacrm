@@ -308,6 +308,50 @@ async function patchTwentyInvoice(id: string, fields: TwentyInvoicePatch) {
   }
 }
 
+export async function deleteTwentyOpportunity(opportunityId: string): Promise<void> {
+  const filter = `ventaRelacionadaId[eq]:"${sanitizeFilterValue(opportunityId)}"`;
+  const invoicesRes = await fetch(
+    `${TWENTY_BASE_URL}/rest/facturas?filter=${encodeURIComponent(filter)}`,
+    { method: "GET", headers: authHeaders(), cache: "no-store" },
+  );
+  if (!invoicesRes.ok) {
+    throw new Error(
+      `Majois CRM: error al buscar facturas de la oportunidad (${invoicesRes.status}): ${await invoicesRes.text().catch(() => "")}`,
+    );
+  }
+
+  const invoicesJson = await invoicesRes.json();
+  const invoices = invoicesJson?.data?.facturas;
+  if (!Array.isArray(invoices)) {
+    throw new Error("Majois CRM: respuesta inválida al buscar facturas de la oportunidad");
+  }
+
+  for (const invoice of invoices) {
+    if (!invoice?.id || typeof invoice.id !== "string") {
+      throw new Error("Majois CRM: factura relacionada con id inválido");
+    }
+    const res = await fetch(
+      `${TWENTY_BASE_URL}/rest/facturas/${encodeURIComponent(invoice.id)}`,
+      { method: "DELETE", headers: authHeaders() },
+    );
+    if (!res.ok && res.status !== 404) {
+      throw new Error(
+        `Majois CRM: error al eliminar factura ${invoice.id} (${res.status}): ${await res.text().catch(() => "")}`,
+      );
+    }
+  }
+
+  const opportunityRes = await fetch(
+    `${TWENTY_BASE_URL}/rest/opportunities/${encodeURIComponent(opportunityId)}`,
+    { method: "DELETE", headers: authHeaders() },
+  );
+  if (!opportunityRes.ok && opportunityRes.status !== 404) {
+    throw new Error(
+      `Majois CRM: error al eliminar oportunidad ${opportunityId} (${opportunityRes.status}): ${await opportunityRes.text().catch(() => "")}`,
+    );
+  }
+}
+
 function buildTwentyInvoiceChanges(
   invoice: TwentyInvoice,
   input: CreateOpportunityInput,

@@ -610,10 +610,17 @@ export function DealForm({
   async function handleDelete() {
     if (!deal) return;
     setDeleting(true);
-    const { error } = await supabase.from("deals").delete().eq("id", deal.id);
+    const response = await fetch(`/api/deals/${encodeURIComponent(deal.id)}`, {
+      method: "DELETE",
+    });
     setDeleting(false);
-    if (error) {
-      toast.error(t("toastFailedDelete"));
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      toast.error(
+        typeof body?.error === "string"
+          ? body.error
+          : t("toastFailedDelete"),
+      );
       return;
     }
     await recordAuditEvent({

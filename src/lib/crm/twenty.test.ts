@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createTwentyOpportunity,
+  deleteTwentyOpportunity,
   findTwentyWorkspaceMemberByEmail,
   TwentyInvoiceSyncError,
   updateTwentyOpportunity,
@@ -93,6 +94,46 @@ describe('findTwentyWorkspaceMemberByEmail', () => {
       id: 'member-1',
       name: 'Alex Agent',
     });
+  });
+});
+
+describe('deleteTwentyOpportunity', () => {
+  it('deletes related invoices and then the opportunity', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method === 'GET') {
+        return new Response(JSON.stringify({
+          data: { facturas: [{ id: 'invoice-1' }, { id: 'invoice-2' }] },
+        }));
+      }
+      return new Response('{}');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('MAJOIS_CRM_API_TOKEN', 'test-token');
+
+    await deleteTwentyOpportunity('opp-1');
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
+      [
+        'https://ecufonemire.majoissolutions.com/rest/facturas?filter=ventaRelacionadaId%5Beq%5D%3A%22opp-1%22',
+        'GET',
+      ],
+      ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-1', 'DELETE'],
+      ['https://ecufonemire.majoissolutions.com/rest/facturas/invoice-2', 'DELETE'],
+      ['https://ecufonemire.majoissolutions.com/rest/opportunities/opp-1', 'DELETE'],
+    ]);
+  });
+
+  it('treats already deleted Twenty records as successful', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+      if (init?.method === 'GET') {
+        return new Response(JSON.stringify({ data: { facturas: [{ id: 'invoice-1' }] } }));
+      }
+      return new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('MAJOIS_CRM_API_TOKEN', 'test-token');
+
+    await expect(deleteTwentyOpportunity('opp-1')).resolves.toBeUndefined();
   });
 });
 
